@@ -13,7 +13,7 @@ Proyecto para **Stellar Hacks: Full Orbit** (DoraHacks). El detalle del producto
 
 ## Cómo funciona
 
-1. **Alta.** El trabajador inicia sesión (Clerk) y crea su cuenta Stellar con **huella o Face ID** (passkey / WebAuthn). No hay frase semilla.
+1. **Alta.** El trabajador crea su cuenta Stellar con **huella o Face ID** (passkey / WebAuthn). No hay frase semilla, ni correo, ni contraseña: **la cuenta con passkey es la identidad**.
 2. **Aporte.** Registra un cobro en soles y elige qué porcentaje separar. Firma con la passkey y el aporte entra al contrato.
 3. **Rendimiento.** El contrato presta lo depositado en un pool de **Blend**. El saldo crece solo.
 4. **Consulta.** El saldo se lee directamente del contrato (no de una base de datos) y se refresca cada 15 s. El historial enlaza cada movimiento con su transacción.
@@ -26,17 +26,16 @@ Proyecto para **Stellar Hacks: Full Orbit** (DoraHacks). El detalle del producto
 ```
 Navegador                         Servidor (Next.js / Vercel)          Stellar testnet
 ─────────                         ───────────────────────────          ───────────────
-Clerk (sesión)  ───────────────►  proxy.ts protege /dashboard
 Passkey (WebAuthn)
  └ smart-account-kit
     firma la autorización  ────►  enviar.ts (Server Action)
-    (no la transacción)            ├ exige sesión de Clerk
-                                   ├ valida qué se está pidiendo
+    (no la transacción)            ├ valida qué se está pidiendo
                                    ├ arma la tx, simula y la firma    ──► Cuenta inteligente (OpenZeppelin)
                                    │  con la cuenta que paga fees         │ verifica la passkey
                                    ├ espera la confirmación               ▼
                                    └ anota el hash en Neon  ──► Postgres  Contrato Ahorro ──► Pool Blend
 Lee saldo con RPC (simulación) ◄─────────────────────────────────────────┘ (get_reserve / get_positions)
+Lee historial (historial.ts)   ◄── Postgres
 ```
 
 Ideas clave:
@@ -50,7 +49,6 @@ Ideas clave:
 | Capa | Tecnología |
 | --- | --- |
 | Web | Next.js 16.5.3 (App Router, Turbopack, Cache Components), React 19.3.1, TypeScript, Tailwind 4.3 |
-| Sesión | Clerk (`@clerk/nextjs` 7.15) |
 | Passkey y cuenta inteligente | `smart-account-kit` 0.11.1 (OpenZeppelin stellar-accounts v0.8.0, verificador WebAuthn) |
 | Cliente Stellar | `@stellar/stellar-sdk` 17.5 |
 | Contrato | Rust, `soroban-sdk` 30.1, Stellar CLI 30.1 |
@@ -70,16 +68,16 @@ scripts/
   migrar.mjs               Aplica db/schema.sql
   cuenta-comisiones.mjs    Crea y fondea la cuenta que paga fees (testnet)
 src/
-  proxy.ts                 Protege todo menos /, /sign-in y /sign-up
   app/page.tsx             Portada
   app/dashboard/
-    page.tsx               Lee historial y cuenta (servidor)
-    panel.tsx              Interfaz: aportar, retirar, saldo, proyección
-    enviar.ts              Server Actions: enviar tx y recordar la cuenta
+    page.tsx               Página del panel
+    panel.tsx              Interfaz: cuenta, aportar, retirar, saldo, proyección
+    enviar.ts              Server Action: enviar la tx firmada y anotar el hash
+    historial.ts           Server Action: historial de una cuenta
   lib/
     stellar.ts             Direcciones y constantes de testnet
     cadena.ts              Passkey, cliente del contrato y lectura de saldos
-    db.ts                  Consultas a Neon
+    db.ts                  Consultas a Neon (historial por cuenta)
     ahorro.ts              Reglas de dinero y proyección (con pruebas)
 ```
 
@@ -120,7 +118,7 @@ Cubren: aporte y retiro sin rendimiento, crecimiento del saldo con rendimiento, 
 
 [`src/app/dashboard/enviar.ts`](src/app/dashboard/enviar.ts) paga las comisiones, así que es estricto:
 
-1. Exige sesión de Clerk.
+1. No hay inicio de sesión: la defensa es la lista de operaciones permitidas y que cada una exige una firma válida de la cuenta.
 2. Solo acepta **crear una cuenta inteligente** (con el hash exacto del WASM de la cuenta) o llamar a **`aportar` / `retirar` del contrato de ahorro**. Cualquier otra operación se rechaza.
 3. Exige **una sola** autorización y rechaza las de tipo "cuenta origen", que usarían la llave del servidor.
 4. Simula la transacción y rechaza si la comisión supera 2 XLM.
@@ -132,8 +130,9 @@ Cubren: aporte y retiro sin rendimiento, crecimiento del saldo con rendimiento, 
 
 | Tabla | Contenido |
 | --- | --- |
-| `movimientos` | `usuario_id`, `tipo` (aporte/retiro), `monto` y `cobro` en céntimos, `hash` único de la transacción, `creado_en` |
-| `cuentas` | `usuario_id` → dirección del contrato de su cuenta inteligente |
+| `movimientos` | `cuenta` (dirección del contrato del trabajador), `tipo` (aporte/retiro), `monto` y `cobro` en céntimos, `hash` único de la transacción, `creado_en` |
+
+Es un índice de lo que ya está en la cadena, no datos privados. La columna `usuario_id` es de una versión anterior y ya no se usa.
 
 ## Variables de entorno
 
@@ -141,8 +140,6 @@ Se definen en `.env.local` (no se sube) y en Vercel. Nunca van valores en el rep
 
 | Variable | Uso |
 | --- | --- |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Clerk |
-| `NEXT_PUBLIC_CLERK_SIGN_IN_URL`, `…SIGN_UP_URL`, `…_FALLBACK_REDIRECT_URL` | Rutas locales de inicio de sesión y registro |
 | `DATABASE_URL` | Conexión de Neon (pooled) |
 | `STELLAR_FEE_SECRET` | Llave de la cuenta de testnet que paga las comisiones |
 
@@ -196,7 +193,7 @@ La versión anterior del contrato, sin rendimiento (`CBH6VTNV…`), ya no se usa
 **Sin probar o pendiente**
 
 - Crear cuenta con passkey y aportar/retirar desde el navegador: **código compilado, no probado de extremo a extremo**.
-- Consulta pública del saldo sin iniciar sesión.
+- Consulta pública del saldo de cualquier cuenta, sin necesidad de tener passkey en el navegador.
 - Conectar una wallet existente (Stellar Wallets Kit).
 - Pensión mensual programada (fuera del alcance del MVP).
 
@@ -206,7 +203,7 @@ La versión anterior del contrato, sin rendimiento (`CBH6VTNV…`), ya no se usa
 - **El pool de prueba rinde cifras irreales** porque casi todo su capital está prestado. Demuestra el mecanismo; no es una tasa de referencia. La proyección de la pantalla usa una tasa supuesta editable.
 - **Una sola contraparte de rendimiento:** Blend. Si el pool se queda sin liquidez, los retiros esperan.
 - **El historial de Neon es un índice**, no la fuente de verdad. Además, el RPC de Stellar solo conserva eventos unos días, por eso el saldo se lee del contrato y no se reconstruye desde eventos.
-- **Las comisiones salen de una cuenta de testnet** administrada por el servidor; cualquiera con sesión puede consumirla. Aceptable en testnet, no en producción.
-- Clerk usa claves de **desarrollo**.
+- **Sin inicio de sesión, cualquiera puede pedir crear cuentas** y así gastar la cuenta de comisiones de testnet. No hay límite de uso por ahora.
+- La cuenta se recuerda solo en el navegador donde se creó (el SDK depende de un indexador público de testnet que a veces responde incompleto). En otro dispositivo, "Ya tengo una cuenta" puede fallar.
 - Las passkeys quedan atadas al dominio: las creadas en `localhost` no sirven en Vercel.
 - Tipo de cambio de demostración fijo (1 XLM = S/ 1).

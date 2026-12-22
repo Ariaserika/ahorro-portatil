@@ -1,9 +1,9 @@
 "use server";
 
 // Envía a testnet lo que el trabajador ya firmó con su passkey y paga la comisión.
-// Solo acepta crear una cuenta inteligente o llamar a aportar/retirar. Cada
-// aporte o retiro confirmado se anota en el historial con su hash.
-import { auth } from "@clerk/nextjs/server";
+// No hay inicio de sesión: la defensa es aceptar solo crear una cuenta inteligente
+// o llamar a aportar/retirar, que además exigen una firma válida de la cuenta.
+// Cada aporte o retiro confirmado se anota en el historial con su hash.
 import {
   Address,
   BASE_FEE,
@@ -14,8 +14,7 @@ import {
   TransactionBuilder,
   xdr,
 } from "@stellar/stellar-sdk";
-import { refresh } from "next/cache";
-import { guardarCuenta, registrar } from "@/lib/db";
+import { registrar } from "@/lib/db";
 import { STELLAR, STROOPS_POR_CENTIMO } from "@/lib/stellar";
 
 const COMISION_MAXIMA = 20_000_000; // 2 XLM, en stroops
@@ -57,8 +56,6 @@ export async function enviar(
   authXdr: string[],
   cobroCentimos?: number,
 ): Promise<Resultado> {
-  const { userId } = await auth();
-  if (!userId) return { ok: false, error: "No has iniciado sesión." };
   const secreto = process.env.STELLAR_FEE_SECRET;
   if (!secreto) {
     return { ok: false, error: "Falta STELLAR_FEE_SECRET en el servidor." };
@@ -110,25 +107,16 @@ export async function enviar(
         cobroCentimos! > 0
           ? cobroCentimos
           : undefined;
-      await registrar(userId, {
+      await registrar(operacion.trabajador, {
         tipo: operacion.tipo,
         monto: Number(operacion.stroops / STROOPS_POR_CENTIMO),
         cobro,
         hash: envio.hash,
       });
-      refresh();
     }
     return { ok: true, hash: envio.hash };
   } catch (error) {
     console.error(error);
     return { ok: false, error: "No se pudo enviar la transacción." };
   }
-}
-
-export async function recordarCuenta(contrato: string) {
-  const { userId } = await auth();
-  if (!userId) throw new Error("No has iniciado sesión.");
-  if (!/^C[A-Z2-7]{55}$/.test(contrato)) throw new Error("Cuenta inválida.");
-  await guardarCuenta(userId, contrato);
-  refresh();
 }

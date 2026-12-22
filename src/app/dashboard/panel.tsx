@@ -1,7 +1,13 @@
 "use client";
 
-import { useUser } from "@clerk/nextjs";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import {
   aCentimos,
   calcularAporte,
@@ -19,7 +25,8 @@ import {
   type Kit,
 } from "@/lib/cadena";
 import { STELLAR, STROOPS_POR_CENTIMO } from "@/lib/stellar";
-import { enviar, recordarCuenta } from "./enviar";
+import { enviar } from "./enviar";
+import { historial } from "./historial";
 
 const tarjeta = "rounded-2xl border border-foreground/15 p-5 flex flex-col gap-3";
 const campo =
@@ -33,15 +40,50 @@ const urlTx = (hash: string) => `https://stellar.expert/explorer/testnet/tx/${ha
 
 type Saldos = { disponible: bigint; ahorrado: bigint };
 
-export function Panel({
-  movimientos,
-  cuenta,
-}: {
-  movimientos: Movimiento[];
-  cuenta: string | null;
-}) {
-  const { user } = useUser();
+// La cuenta con passkey es la identidad: se recuerda en este navegador.
+const CLAVE_CUENTA = "ahorro:cuenta";
+const EVENTO_CUENTA = "ahorro:cuenta-cambio";
+
+function suscribirCuenta(avisar: () => void) {
+  window.addEventListener(EVENTO_CUENTA, avisar);
+  window.addEventListener("storage", avisar);
+  return () => {
+    window.removeEventListener(EVENTO_CUENTA, avisar);
+    window.removeEventListener("storage", avisar);
+  };
+}
+
+function recordarCuenta(contrato: string | null) {
+  if (contrato) localStorage.setItem(CLAVE_CUENTA, contrato);
+  else localStorage.removeItem(CLAVE_CUENTA);
+  window.dispatchEvent(new Event(EVENTO_CUENTA));
+}
+
+export function Panel() {
+  // null = todavía no se sabe (servidor); "" = no hay cuenta en este navegador
+  const guardada = useSyncExternalStore(
+    suscribirCuenta,
+    () => localStorage.getItem(CLAVE_CUENTA) ?? "",
+    () => null,
+  );
+  const cargando = guardada === null;
+  const cuenta = guardada || null;
+  const [movimientos, setMovimientos] = useState<Movimiento[]>([]);
   const kitRef = useRef<Kit | null>(null);
+
+  const recargarHistorial = useCallback(async () => {
+    setMovimientos(cuenta ? await historial(cuenta) : []);
+  }, [cuenta]);
+
+  useEffect(() => {
+    let activo = true;
+    (cuenta ? historial(cuenta) : Promise.resolve([]))
+      .then((m) => activo && setMovimientos(m))
+      .catch(() => {});
+    return () => {
+      activo = false;
+    };
+  }, [cuenta]);
   const [saldos, setSaldos] = useState<Saldos>();
   const [cobro, setCobro] = useState("");
   const [porcentaje, setPorcentaje] = useState(10);
@@ -104,7 +146,7 @@ export function Panel({
       const kit = (kitRef.current ??= await crearKit());
       const nueva = await kit.createWallet(
         "Ahorro Portátil",
-        user?.primaryEmailAddress?.emailAddress ?? "trabajador",
+        "trabajador",
         { authenticatorSelection: { residentKey: "required" } },
       );
       if (!nueva.relayerPayload) throw new Error("No se pudo preparar la cuenta.");
@@ -115,7 +157,7 @@ export function Panel({
         contractId: nueva.contractId,
         credentialId: nueva.credentialId,
       });
-      await recordarCuenta(nueva.contractId);
+      recordarCuenta(nueva.contractId);
     });
 
   const entrar = () =>
@@ -123,7 +165,7 @@ export function Panel({
       const kit = (kitRef.current ??= await crearKit());
       const conectada = await kit.connectWallet({ prompt: true });
       if (!conectada) throw new Error("No se encontró tu cuenta.");
-      await recordarCuenta(conectada.contractId);
+      recordarCuenta(conectada.contractId);
     });
 
   const fondear = () =>
@@ -155,7 +197,7 @@ export function Panel({
       cobroCentimos,
     );
     if (!envio.ok) throw new Error(envio.error);
-    await refrescar();
+    await Promise.all([refrescar(), recargarHistorial()]);
   }
 
   const cobroCentimos = aCentimos(cobro);
@@ -200,7 +242,9 @@ export function Panel({
       )}
       {aviso && <p className="text-sm text-green-600">{aviso}</p>}
 
-      {!cuenta ? (
+      {cargando ? (
+        <p className="p-6 text-center">Cargando tu ahorro…</p>
+      ) : !cuenta ? (
         <section className={tarjeta}>
           <h1 className="font-semibold">Activa tu ahorro</h1>
           <p className="text-sm opacity-70">
@@ -247,6 +291,16 @@ export function Panel({
                 Pedir XLM de prueba
               </button>
             )}
+            <button
+              className="underline text-sm w-fit cursor-pointer opacity-70"
+              onClick={() => {
+                kitRef.current?.disconnect().catch(() => {});
+                recordarCuenta(null);
+                setSaldos(undefined);
+              }}
+            >
+              Salir de este navegador
+            </button>
           </section>
 
           <div className="grid gap-4 sm:grid-cols-2">

@@ -1,13 +1,6 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
-import {
-  ClerkProvider,
-  SignInButton,
-  SignUpButton,
-  Show,
-  UserButton,
-} from "@clerk/nextjs";
+import Link from "next/link";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -27,33 +20,22 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <ClerkProvider>
-      <html
-        lang="es"
-        suppressHydrationWarning
-        className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-      >
-        <body className="min-h-full flex flex-col">
-          <header className="flex justify-end items-center gap-4 p-4 h-16">
-            <Suspense>
-              <Show when="signed-out">
-                <SignInButton>
-                  <button className="cursor-pointer text-sm sm:text-base">Iniciar sesión</button>
-                </SignInButton>
-                <SignUpButton>
-                  <button className="bg-[#6c47ff] text-white rounded-full font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 cursor-pointer">
-                    Crear cuenta
-                  </button>
-                </SignUpButton>
-              </Show>
-              <Show when="signed-in">
-                <UserButton />
-              </Show>
-            </Suspense>
-          </header>
-          {children}
-        </body>
-      </html>
-    </ClerkProvider>
+    <html
+      lang="es"
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+    >
+      <body className="min-h-full flex flex-col">
+        <header className="flex justify-between items-center gap-4 p-4 h-16">
+          <Link href="/" className="font-semibold">
+            Ahorro Portátil
+          </Link>
+          <Link href="/dashboard" className="text-sm underline">
+            Mi ahorro
+          </Link>
+        </header>
+        {children}
+      </body>
+    </html>
   );
 }
