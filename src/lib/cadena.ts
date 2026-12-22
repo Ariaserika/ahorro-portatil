@@ -5,17 +5,41 @@
 import type { contract } from "@stellar/stellar-sdk";
 import { STELLAR } from "./stellar";
 
+type Almacen = InstanceType<typeof import("smart-account-kit").IndexedDBStorage>;
+let almacen: Almacen | undefined;
+
 export async function crearKit() {
   const { SmartAccountKit, IndexedDBStorage } = await import("smart-account-kit");
+  almacen = new IndexedDBStorage();
   return new SmartAccountKit({
     rpcUrl: STELLAR.rpcUrl,
     networkPassphrase: STELLAR.networkPassphrase,
     accountWasmHash: STELLAR.cuentaWasmHash,
     webauthnVerifierAddress: STELLAR.verificadorWebauthn,
-    storage: new IndexedDBStorage(),
+    storage: almacen,
     rpName: "Ahorro Portátil",
   });
 }
+/**
+ * El servidor envía la creación de la cuenta, así que el SDK no sabe que ya se
+ * confirmó. Guardamos su hash y ledger, como haría él al enviar, para que verifique
+ * el origen de la cuenta contra la red y no contra el indexador público, que a veces
+ * responde incompleto.
+ */
+export async function registrarCreacion(credentialId: string, hash: string) {
+  if (!almacen) throw new Error("El kit no está listo.");
+  const { rpc } = await import("@stellar/stellar-sdk");
+  const servidor = new rpc.Server(STELLAR.rpcUrl);
+  const tx = await servidor.getTransaction(hash);
+  if (tx.status !== "SUCCESS") throw new Error("No se confirmó la creación de la cuenta.");
+  await almacen.update(credentialId, {
+    deploymentStatus: "deployed",
+    deploymentTransactionHash: hash,
+    creationTransactionHash: hash,
+    creationLedger: tx.ledger,
+  });
+}
+
 export type Kit = Awaited<ReturnType<typeof crearKit>>;
 
 type Args = { trabajador: string; monto: bigint };

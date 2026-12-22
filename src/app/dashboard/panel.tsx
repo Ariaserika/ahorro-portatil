@@ -11,7 +11,13 @@ import {
   solesFino,
   type Movimiento,
 } from "@/lib/ahorro";
-import { crearKit, contratoAhorro, leerSaldos, type Kit } from "@/lib/cadena";
+import {
+  contratoAhorro,
+  crearKit,
+  leerSaldos,
+  registrarCreacion,
+  type Kit,
+} from "@/lib/cadena";
 import { STELLAR, STROOPS_POR_CENTIMO } from "@/lib/stellar";
 import { enviar, recordarCuenta } from "./enviar";
 
@@ -104,6 +110,7 @@ export function Panel({
       if (!nueva.relayerPayload) throw new Error("No se pudo preparar la cuenta.");
       const envio = await enviar(nueva.relayerPayload.func, nueva.relayerPayload.auth);
       if (!envio.ok) throw new Error(envio.error);
+      await registrarCreacion(nueva.credentialId, envio.hash);
       await kit.connectWallet({
         contractId: nueva.contractId,
         credentialId: nueva.credentialId,
