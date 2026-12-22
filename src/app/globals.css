@@ -1,26 +1,197 @@
 @import "tailwindcss";
 
+/* Índigo Pulso — modo claro (por defecto) */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --pulso-primary: #2a14b4;
+  --pulso-on-primary: #ffffff;
+  --pulso-primary-container: #4338ca;
+  --pulso-on-primary-container: #c1beff;
+
+  --pulso-secondary: #006a61;
+  --pulso-on-secondary: #ffffff;
+  --pulso-secondary-container: #86f2e4;
+  --pulso-on-secondary-container: #006f66;
+
+  --pulso-tertiary: #78003c;
+  --pulso-on-tertiary: #ffffff;
+  --pulso-tertiary-container: #a20053;
+  --pulso-on-tertiary-container: #ffaec5;
+
+  --pulso-error: #ba1a1a;
+  --pulso-on-error: #ffffff;
+  --pulso-error-container: #ffdad6;
+  --pulso-on-error-container: #93000a;
+
+  --pulso-bg: #f9f9ff;
+  --pulso-on-bg: #151c27;
+  --pulso-surface-lowest: #ffffff;
+  --pulso-surface-low: #f0f3ff;
+  --pulso-surface: #e7eefe;
+  --pulso-surface-high: #e2e8f8;
+  --pulso-surface-highest: #dce2f3;
+
+  --pulso-on-surface: #151c27;
+  --pulso-on-surface-variant: #464554;
+  --pulso-outline: #777586;
+  --pulso-outline-variant: #c7c4d7;
+
+  /* Escenario principal (tarjeta hero) */
+  --hero-desde: #2a14b4;
+  --hero-hasta: #4338ca;
+  --hero-texto: #ffffff;
+  --hero-borde: transparent;
+
+  --ease-state: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
+/* Índigo Pulso — modo oscuro: sigue el sistema, o se fuerza con .dark / data-theme */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :root:not([data-theme="light"]) {
+    --pulso-primary: #c3c0ff;
+    --pulso-on-primary: #1f00a4;
+    --pulso-secondary: #6bd8cb;
+    --pulso-on-secondary: #003732;
+    --pulso-secondary-container: #29a195;
+    --pulso-on-secondary-container: #001d1a;
+    --pulso-tertiary: #ffb1c7;
+    --pulso-on-tertiary: #650031;
+    --pulso-error: #ffb4ab;
+    --pulso-on-error: #690005;
+    --pulso-error-container: #93000a;
+    --pulso-on-error-container: #ffdad6;
+    --pulso-bg: #0c141f;
+    --pulso-on-bg: #dce2f3;
+    --pulso-surface-lowest: #070e19;
+    --pulso-surface-low: #151c27;
+    --pulso-surface: #19202b;
+    --pulso-surface-high: #232a36;
+    --pulso-surface-highest: #2e3541;
+    --pulso-on-surface: #dce2f3;
+    --pulso-on-surface-variant: #c7c4d7;
+    --pulso-outline: #918fa0;
+    --pulso-outline-variant: #464554;
+    --hero-desde: #4338ca;
+    --hero-hasta: #19202b;
+    --hero-texto: #dce2f3;
+    --hero-borde: #464554;
   }
 }
 
+[data-theme="dark"],
+.dark {
+  --pulso-primary: #c3c0ff;
+  --pulso-on-primary: #1f00a4;
+  --pulso-secondary: #6bd8cb;
+  --pulso-on-secondary: #003732;
+  --pulso-secondary-container: #29a195;
+  --pulso-on-secondary-container: #001d1a;
+  --pulso-tertiary: #ffb1c7;
+  --pulso-on-tertiary: #650031;
+  --pulso-error: #ffb4ab;
+  --pulso-on-error: #690005;
+  --pulso-error-container: #93000a;
+  --pulso-on-error-container: #ffdad6;
+  --pulso-bg: #0c141f;
+  --pulso-on-bg: #dce2f3;
+  --pulso-surface-lowest: #070e19;
+  --pulso-surface-low: #151c27;
+  --pulso-surface: #19202b;
+  --pulso-surface-high: #232a36;
+  --pulso-surface-highest: #2e3541;
+  --pulso-on-surface: #dce2f3;
+  --pulso-on-surface-variant: #c7c4d7;
+  --pulso-outline: #918fa0;
+  --pulso-outline-variant: #464554;
+  --hero-desde: #4338ca;
+  --hero-hasta: #19202b;
+  --hero-texto: #dce2f3;
+  --hero-borde: #464554;
+}
+
+/* Tailwind 4: los tokens se declaran aquí, no en tailwind.config.js */
+@theme inline {
+  --color-pulso-primary: var(--pulso-primary);
+  --color-pulso-on-primary: var(--pulso-on-primary);
+  --color-pulso-primary-container: var(--pulso-primary-container);
+  --color-pulso-on-primary-container: var(--pulso-on-primary-container);
+  --color-pulso-secondary: var(--pulso-secondary);
+  --color-pulso-on-secondary: var(--pulso-on-secondary);
+  --color-pulso-secondary-container: var(--pulso-secondary-container);
+  --color-pulso-on-secondary-container: var(--pulso-on-secondary-container);
+  --color-pulso-tertiary: var(--pulso-tertiary);
+  --color-pulso-on-tertiary: var(--pulso-on-tertiary);
+  --color-pulso-tertiary-container: var(--pulso-tertiary-container);
+  --color-pulso-on-tertiary-container: var(--pulso-on-tertiary-container);
+  --color-pulso-error: var(--pulso-error);
+  --color-pulso-on-error: var(--pulso-on-error);
+  --color-pulso-error-container: var(--pulso-error-container);
+  --color-pulso-on-error-container: var(--pulso-on-error-container);
+  --color-pulso-bg: var(--pulso-bg);
+  --color-pulso-surface-lowest: var(--pulso-surface-lowest);
+  --color-pulso-surface-low: var(--pulso-surface-low);
+  --color-pulso-surface: var(--pulso-surface);
+  --color-pulso-surface-high: var(--pulso-surface-high);
+  --color-pulso-surface-highest: var(--pulso-surface-highest);
+  --color-pulso-on-surface: var(--pulso-on-surface);
+  --color-pulso-on-surface-variant: var(--pulso-on-surface-variant);
+  --color-pulso-outline: var(--pulso-outline);
+  --color-pulso-outline-variant: var(--pulso-outline-variant);
+
+  --font-headline: var(--font-afacad), sans-serif;
+  --font-body: var(--font-instrument), sans-serif;
+  --font-label: var(--font-instrument), sans-serif;
+  --font-mono: var(--font-spline-mono), monospace;
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-3xl: 24px;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--pulso-bg);
+  color: var(--pulso-on-bg);
+  font-family: var(--font-body), sans-serif;
+}
+
+/* Cifras alineadas: montos y porcentajes */
+.cifras {
+  font-family: var(--font-spline-mono), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tarjeta hero: degradado en claro, superficie tonal en oscuro */
+.hero {
+  background: linear-gradient(135deg, var(--hero-desde), var(--hero-hasta));
+  color: var(--hero-texto);
+  border: 1px solid var(--hero-borde);
+}
+
+input:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--pulso-primary);
+  outline-offset: 2px;
+}
+
+@keyframes pulsoFlota {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.anim-flota {
+  animation: pulsoFlota 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-flota {
+    animation: none;
+  }
 }

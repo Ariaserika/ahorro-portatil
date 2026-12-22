@@ -66,6 +66,7 @@ Ideas clave:
 | Rendimiento | Blend v2, pool `TestnetV2` |
 | Datos | Postgres en Neon (`@neondatabase/serverless`) |
 | Hosting | Vercel |
+| Diseño | Sistema **Índigo Pulso** (tokens claro/oscuro, Afacad Flux, Instrument Sans, Spline Sans Mono, Material Symbols). Los tokens están en [`src/app/globals.css`](src/app/globals.css) y se exponen a Tailwind 4 con `@theme` |
 
 ## Estructura
 

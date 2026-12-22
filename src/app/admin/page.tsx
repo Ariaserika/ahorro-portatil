@@ -15,14 +15,18 @@ export const metadata: Metadata = {
 };
 
 const META_DEPOSITOS = 20; // PRD: 20 o más depósitos exitosos en testnet
-const tarjeta = "rounded-2xl border border-foreground/15 p-5 flex flex-col gap-1";
+const tarjeta =
+  "rounded-3xl border border-pulso-outline-variant bg-pulso-surface p-4 flex flex-col gap-1";
+const titulo = "font-headline text-[22px] leading-7 font-semibold text-pulso-on-surface";
+const cifra = "cifras text-[28px] leading-[34px] font-semibold text-pulso-on-surface";
+const etiqueta = "font-label text-[12px] font-semibold text-pulso-on-surface-variant";
 const corta = (t: string) => `${t.slice(0, 6)}…${t.slice(-4)}`;
 const urlTx = (h: string) => `https://stellar.expert/explorer/testnet/tx/${h}`;
 
 async function Contenido() {
   if (!adminConfigurado()) {
     return (
-      <p className="p-6 text-center">
+      <p className="p-6 text-center text-pulso-on-surface-variant">
         El panel de administración no está configurado (falta ADMIN_CLAVE).
       </p>
     );
@@ -48,73 +52,80 @@ async function Contenido() {
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-6 flex flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold">Administración</h1>
+        <h1 className="font-headline text-[28px] leading-[34px] font-bold text-pulso-on-surface">
+          Administración
+        </h1>
         <form action={salirAdmin}>
-          <button className="underline text-sm cursor-pointer">Salir</button>
+          <button className="font-label text-[14px] font-semibold text-pulso-primary underline cursor-pointer">
+            Salir
+          </button>
         </form>
       </div>
-      <p className="rounded-lg bg-amber-500/15 px-4 py-2 text-sm">
-        Solo lectura, en la red de pruebas. El contrato no tiene administrador:
+      <p className="flex items-center gap-2 rounded-2xl bg-pulso-surface-high px-4 py-2.5 text-[14px] text-pulso-on-surface-variant">
+        <span className="shrink-0 rounded-full bg-pulso-tertiary-container px-2.5 py-0.5 font-label text-[12px] font-semibold text-pulso-on-tertiary-container">
+          Solo lectura
+        </span>
+        Red de pruebas. El contrato no tiene administrador:
         nadie, tampoco este panel, puede mover el ahorro de un trabajador.
       </p>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className={tarjeta}>
-          <span className="text-sm opacity-70">Fondo total (con rendimiento)</span>
-          <span className="text-2xl font-semibold">
+          <span className={etiqueta}>Fondo total (con rendimiento)</span>
+          <span className={cifra}>
             {cadena ? soles(cadena.fondoCentimos) : "—"}
           </span>
-          <span className="text-xs opacity-60">Leído del contrato y de Blend</span>
+          <span className="text-[12px] text-pulso-on-surface-variant">Leído del contrato y de Blend</span>
         </div>
         <div className={tarjeta}>
-          <span className="text-sm opacity-70">Rendimiento generado</span>
-          <span className="text-2xl font-semibold">
+          <span className={etiqueta}>Rendimiento generado</span>
+          <span className={cifra}>
             {rendimiento === null ? "—" : solesFino(rendimiento, 4)}
           </span>
-          <span className="text-xs opacity-60">De las cuentas con historial: saldo menos aportes</span>
+          <span className="text-[12px] text-pulso-on-surface-variant">De las cuentas con historial: saldo menos aportes</span>
         </div>
         <div className={tarjeta}>
-          <span className="text-sm opacity-70">Cuentas</span>
-          <span className="text-2xl font-semibold">{datos.cuentas}</span>
-          <span className="text-xs opacity-60">Con al menos un movimiento</span>
+          <span className={etiqueta}>Cuentas</span>
+          <span className={cifra}>{datos.cuentas}</span>
+          <span className="text-[12px] text-pulso-on-surface-variant">Con al menos un movimiento</span>
         </div>
         <div className={tarjeta}>
-          <span className="text-sm opacity-70">Depósitos exitosos</span>
-          <span className="text-2xl font-semibold">
+          <span className={etiqueta}>Depósitos exitosos</span>
+          <span className={cifra}>
             {datos.aportes} / {META_DEPOSITOS}
           </span>
-          <span className="text-xs opacity-60">Meta del MVP en testnet</span>
+          <span className="text-[12px] text-pulso-on-surface-variant">Meta del MVP en testnet</span>
         </div>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">
         <div className={tarjeta}>
-          <h2 className="font-semibold">Movimientos</h2>
-          <p className="text-sm">
+          <h2 className={titulo}>Movimientos</h2>
+          <p className="text-[14px] text-pulso-on-surface">
             Aportado {soles(datos.aportado)} · Retirado {soles(datos.retirado)} ·{" "}
             {datos.retiros} retiros
           </p>
         </div>
         <div className={tarjeta}>
-          <h2 className="font-semibold">Estado del sistema</h2>
-          <p className="text-sm">
+          <h2 className={titulo}>Estado del sistema</h2>
+          <p className="text-[14px] text-pulso-on-surface">
             Pool de Blend:{" "}
             {cadena ? (cadena.estadoPool === 0 ? "activo" : `estado ${cadena.estadoPool}`) : "sin lectura"}
             {cadena && (
               <> · valor de cada participación {cadena.valorParticipacion.toFixed(4)}</>
             )}
           </p>
-          <p className={`text-sm ${pocasComisiones ? "text-red-500" : ""}`}>
+          <p className={`text-[14px] ${pocasComisiones ? "text-pulso-error font-semibold" : "text-pulso-on-surface"}`}>
             Cuenta de comisiones:{" "}
             {comisiones
               ? `${Number.isNaN(comisiones.xlm) ? "sin lectura" : `${comisiones.xlm.toFixed(0)} XLM`} (${corta(comisiones.publica)})`
               : "no configurada"}
             {pocasComisiones && " — reponer con Friendbot"}
           </p>
-          <p className="text-xs opacity-70">
+          <p className="text-[12px] text-pulso-on-surface-variant">
             Contrato:{" "}
             <a
-              className="underline"
+              className="text-pulso-primary underline"
               href={`https://lab.stellar.org/r/testnet/contract/${STELLAR.contratoAhorro}`}
               target="_blank"
               rel="noopener noreferrer"
@@ -126,13 +137,13 @@ async function Contenido() {
       </section>
 
       <section className={tarjeta}>
-        <h2 className="font-semibold">Últimos movimientos de todas las cuentas</h2>
+        <h2 className={titulo}>Últimos movimientos de todas las cuentas</h2>
         {datos.recientes.length === 0 ? (
-          <p className="text-sm opacity-70">Todavía no hay movimientos.</p>
+          <p className="text-[14px] text-pulso-on-surface-variant">Todavía no hay movimientos.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-left opacity-60">
+            <table className="w-full text-[14px] text-pulso-on-surface">
+              <thead className="text-left font-label text-[12px] text-pulso-on-surface-variant">
                 <tr>
                   <th className="py-1 pr-4">Fecha</th>
                   <th className="pr-4">Cuenta</th>
@@ -141,7 +152,7 @@ async function Contenido() {
                   <th>Verificar</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-foreground/10">
+              <tbody className="divide-y divide-pulso-outline-variant">
                 {datos.recientes.map((m) => (
                   <tr key={m.id}>
                     <td className="py-1 pr-4 whitespace-nowrap">
@@ -149,13 +160,13 @@ async function Contenido() {
                         timeZone: "America/Lima",
                       })}
                     </td>
-                    <td className="pr-4 font-mono">{corta(m.cuenta)}</td>
+                    <td className="pr-4 cifras">{corta(m.cuenta)}</td>
                     <td className="pr-4">{m.tipo === "aporte" ? "Aporte" : "Retiro"}</td>
-                    <td className="pr-4 text-right whitespace-nowrap">{soles(m.monto)}</td>
+                    <td className="pr-4 text-right whitespace-nowrap cifras font-semibold">{soles(m.monto)}</td>
                     <td>
                       {m.hash && (
                         <a
-                          className="underline"
+                          className="text-pulso-primary underline"
                           href={urlTx(m.hash)}
                           target="_blank"
                           rel="noopener noreferrer"

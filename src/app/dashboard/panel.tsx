@@ -28,11 +28,20 @@ import { STELLAR, STROOPS_POR_CENTIMO } from "@/lib/stellar";
 import { enviar } from "./enviar";
 import { historial } from "./historial";
 
-const tarjeta = "rounded-2xl border border-foreground/15 p-5 flex flex-col gap-3";
+const tarjeta =
+  "rounded-3xl border border-pulso-outline-variant bg-pulso-surface p-4 flex flex-col gap-3";
+const titulo = "font-headline text-[22px] leading-7 font-semibold text-pulso-on-surface";
 const campo =
-  "w-full rounded-lg border border-foreground/20 bg-transparent px-3 py-2";
+  "w-full rounded-lg border border-pulso-outline-variant bg-pulso-surface-lowest px-3 py-2.5 cifras text-[15px] text-pulso-on-surface placeholder:text-pulso-outline";
 const boton =
-  "rounded-full bg-[#6c47ff] text-white font-medium h-11 px-5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
+  "inline-flex w-full items-center justify-center gap-2 rounded-full bg-pulso-primary px-6 py-3.5 font-label text-[16px] font-semibold text-pulso-on-primary shadow-lg shadow-pulso-primary/20 cursor-pointer transition-opacity disabled:opacity-40 disabled:cursor-not-allowed";
+const chip = (activo: boolean) =>
+  `rounded-full py-2 cifras text-[13px] font-semibold cursor-pointer transition-colors ${
+    activo
+      ? "bg-pulso-primary-container text-pulso-on-primary-container border border-pulso-primary/50"
+      : "bg-pulso-surface-high text-pulso-on-surface"
+  }`;
+const PORCENTAJES = [5, 10, 15, 20];
 
 const aStroops = (centimos: number) => BigInt(centimos) * STROOPS_POR_CENTIMO;
 const aCentimosNum = (stroops: bigint) => Number(stroops) / Number(STROOPS_POR_CENTIMO);
@@ -230,53 +239,75 @@ export function Panel() {
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-6 flex flex-col gap-4">
-      <p className="rounded-lg bg-amber-500/15 px-4 py-2 text-sm">
-        Red de pruebas de Stellar: no hay dinero real. Para la demostración, 1 XLM
-        de prueba equivale a S/ 1.
+      <p className="flex items-center gap-2 rounded-2xl bg-pulso-surface-high px-4 py-2.5 text-[14px] text-pulso-on-surface-variant">
+        <span className="rounded-full bg-pulso-tertiary-container px-2.5 py-0.5 font-label text-[12px] font-semibold text-pulso-on-tertiary-container">
+          Testnet
+        </span>
+        Red de pruebas: no hay dinero real. En esta demostración, 1 XLM equivale a S/ 1.
       </p>
 
       {error && (
-        <p role="alert" className="text-sm text-red-500">
+        <p role="alert" className="rounded-2xl bg-pulso-error-container px-4 py-2.5 text-[14px] text-pulso-on-error-container">
           {error}
         </p>
       )}
-      {aviso && <p className="text-sm text-green-600">{aviso}</p>}
+      {aviso && (
+        <p className="rounded-2xl bg-pulso-secondary-container px-4 py-2.5 text-[14px] text-pulso-on-secondary-container">
+          {aviso}
+        </p>
+      )}
 
       {cargando ? (
-        <p className="p-6 text-center">Cargando tu ahorro…</p>
+        <p className="p-6 text-center text-pulso-on-surface-variant">Cargando tu ahorro…</p>
       ) : !cuenta ? (
-        <section className={tarjeta}>
-          <h1 className="font-semibold">Activa tu ahorro</h1>
-          <p className="text-sm opacity-70">
+        <section className="hero rounded-3xl p-6 flex flex-col items-center text-center gap-3 shadow-xl shadow-black/20">
+          <span className="material-symbols-outlined anim-flota text-[40px]" aria-hidden="true">
+            fingerprint
+          </span>
+          <h1 className="font-headline text-[28px] leading-[34px] font-bold">Activa tu ahorro</h1>
+          <p className="max-w-md text-[14px] leading-5 opacity-90">
             Crea tu cuenta con huella o Face ID. No hay frases secretas que
             guardar, y el ahorro es tuyo aunque cambies de trabajo o de app.
           </p>
-          <div className="flex flex-wrap items-center gap-4">
-            <button className={boton} onClick={crear} disabled={ocupado}>
+          <div className="flex w-full max-w-xs flex-col items-center gap-3">
+            <button
+              className="inline-flex w-full items-center justify-center rounded-full bg-pulso-surface-lowest px-6 py-3.5 font-label text-[16px] font-semibold text-pulso-primary shadow-lg shadow-black/20 cursor-pointer disabled:opacity-40"
+              onClick={crear}
+              disabled={ocupado}
+            >
               {ocupado ? "Procesando…" : "Crear con huella"}
             </button>
-            <button className="underline cursor-pointer" onClick={entrar} disabled={ocupado}>
+            <button
+              className="font-label text-[14px] font-semibold underline cursor-pointer disabled:opacity-40"
+              onClick={entrar}
+              disabled={ocupado}
+            >
               Ya tengo una cuenta
             </button>
           </div>
         </section>
       ) : (
         <>
-          <section className={tarjeta}>
-            <h1 className="text-sm opacity-70">Tu ahorro</h1>
-            <p className="text-4xl font-semibold">
+          <section className="hero rounded-3xl p-5 flex flex-col items-center text-center gap-2.5 shadow-xl shadow-black/20">
+            <span className="inline-flex items-center rounded-full bg-pulso-secondary px-3.5 py-1 font-label text-[12px] font-semibold text-pulso-on-secondary">
+              Tu ahorro
+            </span>
+            <h1 className="cifras text-[32px] leading-[38px] sm:text-[42px] sm:leading-[48px] font-semibold">
               {saldos ? solesFino(ahorradoCentimos) : "…"}
-            </p>
+            </h1>
             {saldos && (
-              <p className="text-sm opacity-80">
-                Rendimiento ganado:{" "}
-                <strong>{solesFino(rendimiento, 6)}</strong> · Disponible para
-                aportar: {solesFino(aCentimosNum(saldos.disponible), 2)}
-              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <span className="rounded-full bg-pulso-secondary-container px-3 py-1 cifras text-[12px] font-semibold text-pulso-on-secondary-container">
+                  Rendimiento +{solesFino(Math.max(rendimiento, 0), 6)}
+                </span>
+                <span className="rounded-full bg-pulso-surface-lowest/20 px-3 py-1 cifras text-[12px] font-semibold">
+                  Disponible {solesFino(aCentimosNum(saldos.disponible), 2)}
+                </span>
+              </div>
             )}
-            <p className="text-xs opacity-60">
-              El saldo se lee directamente del contrato y crece solo, porque se
-              presta en el pool de Blend.{" "}
+            <p className="text-[12px] leading-4 opacity-80">
+              Se lee directamente del contrato y crece solo, porque se presta en
+              el pool de Blend.{" "}
               <a
                 className="underline"
                 href={`https://lab.stellar.org/r/testnet/contract/${STELLAR.contratoAhorro}`}
@@ -286,27 +317,33 @@ export function Panel() {
                 Ver contrato
               </a>
             </p>
-            {saldos && saldos.disponible < BigInt(1_000_000) && (
-              <button className="underline text-sm w-fit cursor-pointer" onClick={fondear} disabled={ocupado}>
-                Pedir XLM de prueba
+            <div className="flex items-center gap-4">
+              {saldos && saldos.disponible < BigInt(1_000_000) && (
+                <button
+                  className="font-label text-[14px] font-semibold underline cursor-pointer"
+                  onClick={fondear}
+                  disabled={ocupado}
+                >
+                  Pedir XLM de prueba
+                </button>
+              )}
+              <button
+                className="font-label text-[14px] font-semibold underline cursor-pointer opacity-80"
+                onClick={() => {
+                  kitRef.current?.disconnect().catch(() => {});
+                  recordarCuenta(null);
+                  setSaldos(undefined);
+                }}
+              >
+                Salir de este navegador
               </button>
-            )}
-            <button
-              className="underline text-sm w-fit cursor-pointer opacity-70"
-              onClick={() => {
-                kitRef.current?.disconnect().catch(() => {});
-                recordarCuenta(null);
-                setSaldos(undefined);
-              }}
-            >
-              Salir de este navegador
-            </button>
+            </div>
           </section>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <form onSubmit={aportar} className={tarjeta}>
-              <h2 className="font-semibold">Registrar un cobro</h2>
-              <label className="text-sm">
+              <h2 className={titulo}>Registrar un cobro</h2>
+              <label className="font-label text-[12px] font-semibold text-pulso-on-surface-variant flex flex-col gap-1">
                 ¿Cuánto cobraste? (S/)
                 <input
                   className={campo}
@@ -316,25 +353,32 @@ export function Panel() {
                   placeholder="25.00"
                 />
               </label>
-              <label className="text-sm">
-                Separar {porcentaje}%
-                <input
-                  className="w-full"
-                  type="range"
-                  min={1}
-                  max={30}
-                  value={porcentaje}
-                  onChange={(e) => setPorcentaje(Number(e.target.value))}
-                />
-              </label>
+              <div>
+                <p className="mb-2 font-label text-[12px] font-semibold text-pulso-on-surface-variant">
+                  ¿Cuánto separar?
+                </p>
+                <div className="grid grid-cols-4 gap-2">
+                  {PORCENTAJES.map((p) => (
+                    <button
+                      type="button"
+                      key={p}
+                      className={chip(p === porcentaje)}
+                      aria-pressed={p === porcentaje}
+                      onClick={() => setPorcentaje(p)}
+                    >
+                      {p}%
+                    </button>
+                  ))}
+                </div>
+              </div>
               <button className={boton} disabled={ocupado || aporte <= 0}>
                 {ocupado ? "Procesando…" : aporte > 0 ? `Ahorrar ${soles(aporte)}` : "Ahorrar"}
               </button>
             </form>
 
             <form onSubmit={retirar} className={tarjeta}>
-              <h2 className="font-semibold">Retirar</h2>
-              <label className="text-sm">
+              <h2 className={titulo}>Retirar</h2>
+              <label className="font-label text-[12px] font-semibold text-pulso-on-surface-variant flex flex-col gap-1">
                 Monto (S/)
                 <input
                   className={campo}
@@ -344,7 +388,13 @@ export function Panel() {
                   placeholder="0.00"
                 />
               </label>
-              <p className="text-sm opacity-70">
+              <p
+                className={`text-[14px] ${
+                  retiroCentimos && !retiroValido
+                    ? "text-pulso-error"
+                    : "text-pulso-on-surface-variant"
+                }`}
+              >
                 {retiroCentimos && !retiroValido
                   ? "No tienes saldo suficiente."
                   : "Sin penalidad, cuando quieras."}
@@ -356,9 +406,9 @@ export function Panel() {
           </div>
 
           <section className={tarjeta}>
-            <h2 className="font-semibold">Proyección</h2>
-            <div className="grid gap-3 sm:grid-cols-3 text-sm">
-              <label>
+            <h2 className={titulo}>Proyección</h2>
+            <div className="grid gap-4 sm:grid-cols-3 font-label text-[12px] font-semibold text-pulso-on-surface-variant">
+              <label className="flex flex-col gap-1">
                 Aporte mensual (S/)
                 <input
                   className={campo}
@@ -367,10 +417,13 @@ export function Panel() {
                   onChange={(e) => setMensual(e.target.value)}
                 />
               </label>
-              <label>
-                Rendimiento anual supuesto: {tasa}%
+              <label className="flex flex-col gap-1">
+                <span>
+                  Rendimiento anual supuesto{" "}
+                  <span className="cifras text-pulso-on-surface">{tasa}%</span>
+                </span>
                 <input
-                  className="w-full"
+                  className="w-full accent-pulso-primary"
                   type="range"
                   min={0}
                   max={10}
@@ -378,10 +431,12 @@ export function Panel() {
                   onChange={(e) => setTasa(Number(e.target.value))}
                 />
               </label>
-              <label>
-                Plazo: {anios} años
+              <label className="flex flex-col gap-1">
+                <span>
+                  Plazo <span className="cifras text-pulso-on-surface">{anios} años</span>
+                </span>
                 <input
-                  className="w-full"
+                  className="w-full accent-pulso-primary"
                   type="range"
                   min={1}
                   max={40}
@@ -390,7 +445,7 @@ export function Panel() {
                 />
               </label>
             </div>
-            <p className="text-2xl font-semibold">
+            <p className="font-headline text-[32px] leading-[38px] font-bold text-pulso-on-surface cifras">
               {soles(
                 proyectar(
                   Math.round(ahorradoCentimos),
@@ -400,7 +455,7 @@ export function Panel() {
                 ),
               )}
             </p>
-            <p className="text-sm opacity-70">
+            <p className="text-[14px] text-pulso-on-surface-variant">
               Es una estimación, no una promesa. El pool de prueba de Blend rinde
               cifras irreales; no las uses como referencia.
             </p>
@@ -409,19 +464,19 @@ export function Panel() {
       )}
 
       <section className={tarjeta}>
-        <h2 className="font-semibold">Historial</h2>
+        <h2 className={titulo}>Historial</h2>
         {movimientos.length === 0 ? (
-          <p className="text-sm opacity-70">
+          <p className="text-[14px] text-pulso-on-surface-variant">
             Aún no tienes movimientos. Registra tu primer cobro.
           </p>
         ) : (
-          <ul className="flex flex-col divide-y divide-foreground/10">
+          <ul className="flex flex-col divide-y divide-pulso-outline-variant">
             {movimientos.map((m) => (
-              <li key={m.id} className="flex justify-between gap-4 py-2 text-sm">
-                <span>
+              <li key={m.id} className="flex justify-between gap-4 py-2.5 text-[14px]">
+                <span className="text-pulso-on-surface">
                   {m.tipo === "aporte" ? "Aporte" : "Retiro"}
                   {m.cobro ? ` de un cobro de ${soles(m.cobro)}` : ""}
-                  <span className="block opacity-60">
+                  <span className="block text-[12px] text-pulso-on-surface-variant">
                     {new Date(m.fecha).toLocaleString("es-PE", {
                       timeZone: "America/Lima",
                     })}
@@ -429,7 +484,7 @@ export function Panel() {
                       <>
                         {" · "}
                         <a
-                          className="underline"
+                          className="text-pulso-primary underline"
                           href={urlTx(m.hash)}
                           target="_blank"
                           rel="noopener noreferrer"
@@ -440,7 +495,11 @@ export function Panel() {
                     )}
                   </span>
                 </span>
-                <span className="font-medium whitespace-nowrap">
+                <span
+                  className={`cifras font-semibold whitespace-nowrap ${
+                    m.tipo === "aporte" ? "text-pulso-secondary" : "text-pulso-tertiary"
+                  }`}
+                >
                   {m.tipo === "aporte" ? "+" : "−"} {soles(m.monto)}
                 </span>
               </li>
