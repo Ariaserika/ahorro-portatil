@@ -21,6 +21,17 @@ Proyecto para **Stellar Hacks: Full Orbit** (DoraHacks). El detalle del producto
 
 > Para la demostración, **1 XLM de prueba equivale a S/ 1** (`STROOPS_POR_CENTIMO` en [`src/lib/stellar.ts`](src/lib/stellar.ts)). No existe un token en soles en testnet.
 
+## Roles y paneles
+
+| Panel | Ruta | Quién | Qué hace |
+| --- | --- | --- | --- |
+| **Panel de usuario** | `/dashboard` | El trabajador | Crear su cuenta con passkey, registrar cobros y ahorrar, retirar, ver su saldo con rendimiento, su historial y una proyección |
+| **Panel de administración** | `/admin` | La caja o cooperativa aliada y el auditor | Ver el fondo completo: total con rendimiento, rendimiento generado, cuentas, depósitos frente a la meta del MVP, estado del pool de Blend, saldo de la cuenta que paga comisiones y los últimos movimientos de todas las cuentas con enlace a la cadena |
+
+El panel de administración es **solo de lectura**. El contrato no tiene administrador, así que ningún panel puede mover el dinero de un trabajador; el valor del panel es la transparencia que pide el PRD ("verificar que el fondo existe y genera rendimiento, sin depender de la palabra de nadie").
+
+Acceso a `/admin`: una clave compartida en `ADMIN_CLAVE`. La cookie guarda solo una firma de la clave, es `httpOnly` y dura 8 horas. No hay cuentas de administrador ni roles por usuario; es una protección básica para el MVP.
+
 ## Arquitectura
 
 ```
@@ -69,6 +80,7 @@ scripts/
   cuenta-comisiones.mjs    Crea y fondea la cuenta que paga fees (testnet)
 src/
   app/page.tsx             Portada
+  app/admin/               Panel de administración (acceso con clave, solo lectura)
   app/dashboard/
     page.tsx               Página del panel
     panel.tsx              Interfaz: cuenta, aportar, retirar, saldo, proyección
@@ -77,7 +89,9 @@ src/
   lib/
     stellar.ts             Direcciones y constantes de testnet
     cadena.ts              Passkey, cliente del contrato y lectura de saldos
-    db.ts                  Consultas a Neon (historial por cuenta)
+    db.ts                  Consultas a Neon (historial por cuenta, resumen de admin)
+    admin.ts               Lecturas de la cadena para el panel de administración
+    admin-sesion.ts        Clave y cookie del panel de administración
     ahorro.ts              Reglas de dinero y proyección (con pruebas)
 ```
 
@@ -142,6 +156,7 @@ Se definen en `.env.local` (no se sube) y en Vercel. Nunca van valores en el rep
 | --- | --- |
 | `DATABASE_URL` | Conexión de Neon (pooled) |
 | `STELLAR_FEE_SECRET` | Llave de la cuenta de testnet que paga las comisiones |
+| `ADMIN_CLAVE` | Clave de acceso al panel de administración |
 
 ## Correrlo en local
 
@@ -203,6 +218,7 @@ La versión anterior del contrato, sin rendimiento (`CBH6VTNV…`), ya no se usa
 - **El pool de prueba rinde cifras irreales** porque casi todo su capital está prestado. Demuestra el mecanismo; no es una tasa de referencia. La proyección de la pantalla usa una tasa supuesta editable.
 - **Una sola contraparte de rendimiento:** Blend. Si el pool se queda sin liquidez, los retiros esperan.
 - **El historial de Neon es un índice**, no la fuente de verdad. Además, el RPC de Stellar solo conserva eventos unos días, por eso el saldo se lee del contrato y no se reconstruye desde eventos.
+- **La clave del panel de administración es compartida**, sin límite de intentos más allá de una pausa de 0,8 s por intento.
 - **Sin inicio de sesión, cualquiera puede pedir crear cuentas** y así gastar la cuenta de comisiones de testnet. No hay límite de uso por ahora.
 - La cuenta se recuerda solo en el navegador donde se creó (el SDK depende de un indexador público de testnet que a veces responde incompleto). En otro dispositivo, "Ya tengo una cuenta" puede fallar.
 - Las passkeys quedan atadas al dominio: las creadas en `localhost` no sirven en Vercel.

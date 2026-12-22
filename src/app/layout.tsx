@@ -30,9 +30,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Link href="/" className="font-semibold">
             Ahorro Portátil
           </Link>
-          <Link href="/dashboard" className="text-sm underline">
-            Mi ahorro
-          </Link>
+          <nav className="flex items-center gap-4 text-sm">
+            <Link href="/dashboard" className="underline">
+              Panel de usuario
+            </Link>
+            <Link href="/admin" className="underline opacity-70">
+              Administración
+            </Link>
+          </nav>
         </header>
         {children}
       </body>
