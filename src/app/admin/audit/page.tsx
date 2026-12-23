@@ -5,6 +5,9 @@ import { Badge, CabeceraPagina, EstadoVacio, fechaLima, tarjeta } from "@/compon
 import { listarAuditoria } from "@/lib/datos/admin";
 import { filtroAuditoriaSchema } from "@/lib/validacion";
 
+// Depende de la sesión: siempre se resuelve en el servidor, no puede ser una navegación instantánea.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Auditoría" };
 
 const ACCIONES: Record<string, string> = {

@@ -18,6 +18,9 @@ import { soles, solesFino } from "@/lib/ahorro";
 import { actividadReciente, resumenGeneral, seriesMensuales } from "@/lib/datos/admin";
 import { STELLAR } from "@/lib/stellar";
 
+// Depende de la sesión: siempre se resuelve en el servidor, no puede ser una navegación instantánea.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Resumen" };
 
 export default async function Page() {

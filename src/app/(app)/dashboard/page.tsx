@@ -7,6 +7,9 @@ import { resumenUsuario } from "@/lib/datos/usuario";
 import { exigirUsuario } from "@/lib/sesion";
 import { ResumenVivo } from "./resumen-vivo";
 
+// Depende de la sesión: siempre se resuelve en el servidor, no puede ser una navegación instantánea.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Resumen" };
 
 export default async function Page() {

@@ -23,6 +23,9 @@ async function ShellUsuario({ children }: { children: ReactNode }) {
 
 // La sesión se lee en la petición, así que va detrás de Suspense (Cache Components).
 // Aun así, el contenido protegido jamás se envía: ShellX valida antes de renderizar `children`.
+// Depende de la sesión: siempre se resuelve en el servidor, no puede ser una navegación instantánea.
+export const instant = false;
+
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <Suspense fallback={<div className="mx-auto w-full max-w-5xl p-6"><EsqueletoPagina /></div>}>

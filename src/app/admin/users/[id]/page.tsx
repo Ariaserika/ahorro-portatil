@@ -8,6 +8,9 @@ import { detalleUsuario } from "@/lib/datos/admin";
 import { idSchema } from "@/lib/validacion";
 import { CambiarEstado } from "./cambiar-estado";
 
+// Depende de la sesión: siempre se resuelve en el servidor, no puede ser una navegación instantánea.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Perfil de usuario" };
 
 export default async function Page({ params }: PageProps<"/admin/users/[id]">) {

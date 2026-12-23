@@ -7,6 +7,9 @@ import { listarMovimientosAdmin } from "@/lib/datos/admin";
 import { filtroMovimientosSchema } from "@/lib/validacion";
 import { Acciones } from "./acciones-fila";
 
+// Depende de la sesión: siempre se resuelve en el servidor, no puede ser una navegación instantánea.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Transacciones" };
 
 export default async function Page({ searchParams }: PageProps<"/admin/transactions">) {

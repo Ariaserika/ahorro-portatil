@@ -4,6 +4,9 @@ import { Badge, CabeceraPagina, fechaLima, tarjeta, titulo } from "@/components/
 import { exigirUsuario } from "@/lib/sesion";
 import { prisma } from "@/lib/prisma";
 
+// Depende de la sesión: siempre se resuelve en el servidor, no puede ser una navegación instantánea.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Perfil" };
 
 export default async function Page() {

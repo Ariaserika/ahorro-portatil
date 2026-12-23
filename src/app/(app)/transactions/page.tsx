@@ -8,6 +8,9 @@ import { exigirUsuario } from "@/lib/sesion";
 import { Direccion } from "@/components/direccion";
 import { RendimientoCuenta } from "./rendimiento";
 
+// Depende de la sesión: siempre se resuelve en el servidor, no puede ser una navegación instantánea.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Historial" };
 
 export default async function Page({ searchParams }: PageProps<"/transactions">) {

@@ -5,6 +5,9 @@ import { EsqueletoPagina } from "@/components/ui";
 import { exigirAdmin } from "@/lib/sesion";
 import { cerrarSesion } from "../(auth)/acciones";
 
+// Depende de la sesión: siempre se resuelve en el servidor, no puede ser una navegación instantánea.
+export const instant = false;
+
 export const metadata: Metadata = { title: { default: "Administración", template: "%s · Administración · Qolqe" }, robots: { index: false } };
 
 const ITEMS = [

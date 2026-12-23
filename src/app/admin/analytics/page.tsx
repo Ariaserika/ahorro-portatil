@@ -4,6 +4,9 @@ import { Aviso, CabeceraPagina, EstadoVacio, Kpi, tarjeta, titulo } from "@/comp
 import { soles, solesFino } from "@/lib/ahorro";
 import { distribucion, resumenGeneral, seriesMensuales } from "@/lib/datos/admin";
 
+// Depende de la sesión: siempre se resuelve en el servidor, no puede ser una navegación instantánea.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Analítica" };
 
 export default async function Page() {

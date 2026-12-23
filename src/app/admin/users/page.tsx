@@ -7,6 +7,9 @@ import { soles, solesFino } from "@/lib/ahorro";
 import { listarUsuarios } from "@/lib/datos/admin";
 import { filtroUsuariosSchema } from "@/lib/validacion";
 
+// Depende de la sesión: siempre se resuelve en el servidor, no puede ser una navegación instantánea.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Usuarios" };
 
 export default async function Page({ searchParams }: PageProps<"/admin/users">) {
