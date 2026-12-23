@@ -21,16 +21,38 @@ Proyecto para **Stellar Hacks: Full Orbit** (DoraHacks). El detalle del producto
 
 > Para la demostración, **1 XLM de prueba equivale a S/ 1** (`STROOPS_POR_CENTIMO` en [`src/lib/stellar.ts`](src/lib/stellar.ts)). No existe un token en soles en testnet.
 
-## Roles y paneles
+## Roles, sesión y paneles
 
-| Panel | Ruta | Quién | Qué hace |
-| --- | --- | --- | --- |
-| **Panel de usuario** | `/dashboard` | El trabajador | Crear su cuenta con passkey, registrar cobros y ahorrar, retirar, ver su saldo con rendimiento, su historial y una proyección |
-| **Panel de administración** | `/admin` | La caja o cooperativa aliada y el auditor | Ver el fondo completo: total con rendimiento, rendimiento generado, cuentas, depósitos frente a la meta del MVP, estado del pool de Blend, saldo de la cuenta que paga comisiones y los últimos movimientos de todas las cuentas con enlace a la cadena |
+| Rol | Entra a | Qué hace |
+| --- | --- | --- |
+| **USER** (trabajador) | `/dashboard` `/savings` `/transactions` `/projection` `/profile` | Resumen con meta, depositar y retirar contra el contrato Soroban, historial propio, proyección, perfil |
+| **ADMIN** | `/admin` `/admin/users` `/admin/transactions` `/admin/analytics` `/admin/audit` | Consola: usuarios (buscar, filtrar, ordenar, suspender/reactivar), transacciones (verificar en la red, ver en Stellar Expert), analítica y auditoría |
 
-El panel de administración es **solo de lectura**. El contrato no tiene administrador, así que ningún panel puede mover el dinero de un trabajador; el valor del panel es la transparencia que pide el PRD ("verificar que el fondo existe y genera rendimiento, sin depender de la palabra de nadie").
+Cada rol ve solo lo suyo: un ADMIN que abre `/dashboard` va a `/admin`, y un USER que abre `/admin` va a `/dashboard` (y queda en la auditoría). `/login` y `/register` son públicas.
 
-Acceso a `/admin`: una clave compartida en `ADMIN_CLAVE`. La cookie guarda solo una firma de la clave, es `httpOnly` y dura 8 horas. No hay cuentas de administrador ni roles por usuario; es una protección básica para el MVP.
+**Autenticación = la passkey.** No hay contraseñas.
+1. *Registro* (`/register`): se crea la passkey y la cuenta inteligente (como antes); luego el navegador firma un reto del servidor. El servidor acepta la dirección Stellar solo si la transacción de creación existe en la red, la envió nuestra cuenta de comisiones, contiene esa clave pública y devuelve esa dirección. Todo registro público es `USER`.
+2. *Login* (`/login`): el servidor emite un reto de un solo uso (5 min), la passkey lo firma y el servidor verifica la firma P-256 (origen, dominio, presencia y verificación del usuario) con la clave pública guardada.
+3. *Sesión*: token aleatorio en cookie `httpOnly`, `SameSite=Lax`, `Secure` en producción, 7 días. En la base solo está su hash. Se revalida en cada solicitud: suspender una cuenta borra sus sesiones y pierde el acceso en el acto.
+
+**Autorización en tres capas**: `proxy.ts` (solo redirige a quien no trae cookie), layouts, y —lo que de verdad protege— cada consulta (`src/lib/datos/*`) y cada Server Action vuelven a exigir sesión y rol en el servidor. Ninguna función recibe del navegador un id de usuario para datos propios: todo se acota por la sesión (sin IDOR). El rol nunca viene del cliente ni se edita desde la web.
+
+**El administrador no puede mover fondos**: el contrato no tiene administrador y el servidor no guarda ninguna llave de usuarios. Solo puede suspender el *acceso a la app* (los fondos siguen siendo del usuario en el contrato), verificar transacciones y ver datos. No puede suspender a otros administradores ni a sí mismo.
+
+### Crear el primer administrador
+
+Es la única vía; ninguna ruta web lo permite.
+
+```sh
+# 1. La persona se registra en /register (queda como USER)
+# 2. Vista previa
+node --env-file=.env.local scripts/crear-admin.mjs correo@ejemplo.com
+# 3. Aplicar (requiere DATABASE_URL: solo quien administra el servidor puede)
+node --env-file=.env.local scripts/crear-admin.mjs correo@ejemplo.com --si
+# Revocar:  ... correo@ejemplo.com --revocar --si   (no deja sin administradores)
+```
+
+Queda registrado en `audit_logs` (`ADMIN_GRANTED`) y cierra las sesiones de esa cuenta. También existe `npm run admin:crear -- correo@ejemplo.com --si`.
 
 ## Arquitectura
 
@@ -75,9 +97,9 @@ contracts/ahorro/        Contrato Soroban
   src/lib.rs               aportar · retirar · saldo · participaciones
   src/test.rs              6 pruebas con un pool de Blend simulado
   wasm/blend_pool.wasm     WASM del pool, solo para generar el cliente tipado
-db/schema.sql            Tablas movimientos y cuentas
+prisma/                  Esquema y migraciones (Neon)
 scripts/
-  migrar.mjs               Aplica db/schema.sql
+  crear-admin.mjs          Concede/revoca ADMIN (única vía)
   cuenta-comisiones.mjs    Crea y fondea la cuenta que paga fees (testnet)
 src/
   app/page.tsx             Portada
@@ -133,31 +155,46 @@ Cubren: aporte y retiro sin rendimiento, crecimiento del saldo con rendimiento, 
 
 [`src/app/dashboard/enviar.ts`](src/app/dashboard/enviar.ts) paga las comisiones, así que es estricto:
 
-1. No hay inicio de sesión: la defensa es la lista de operaciones permitidas y que cada una exige una firma válida de la cuenta.
+1. Aportar y retirar exigen sesión de trabajador activo y que la cuenta del movimiento sea la suya; además de la firma de la cuenta, que verifica el contrato. Crear una cuenta inteligente se permite sin sesión (es el paso previo al registro).
 2. Solo acepta **crear una cuenta inteligente** (con el hash exacto del WASM de la cuenta) o llamar a **`aportar` / `retirar` del contrato de ahorro**. Cualquier otra operación se rechaza.
 3. Exige **una sola** autorización y rechaza las de tipo "cuenta origen", que usarían la llave del servidor.
 4. Simula la transacción y rechaza si la comisión supera 2 XLM.
 5. Espera la confirmación y solo entonces anota el movimiento (hash, monto, cobro) en Neon.
 
-## Base de datos
+## Base de datos (Neon + Prisma)
 
-[`db/schema.sql`](db/schema.sql):
+Esquema en [`prisma/schema.prisma`](prisma/schema.prisma); migraciones en [`prisma/migrations`](prisma/migrations). Cliente generado en `src/generated/prisma` (no se sube; se crea con `npm install`/`npm run db:generar`).
 
-| Tabla | Contenido |
+| Modelo (tabla) | Contenido |
 | --- | --- |
-| `movimientos` | `cuenta` (dirección del contrato del trabajador), `tipo` (aporte/retiro), `monto` y `cobro` en céntimos, `hash` único de la transacción, `creado_en` |
+| `User` (`users`) | nombre, correo único, DNI único opcional, `role` (ADMIN/USER), dirección Stellar única, `accountStatus` (ACTIVE/SUSPENDED), meta de ahorro |
+| `Passkey` (`passkeys`) | credencial WebAuthn: solo la clave **pública** |
+| `Session` (`sessions`) | hash del token, vencimiento |
+| `AuthChallenge` (`auth_challenges`) | retos de un solo uso |
+| `Transaction` (`movimientos`) | la tabla que ya existía + `user_id`, `status` (PENDING/CONFIRMED/FAILED), `network`, `ledger`, `verified_at`. `type` conserva los valores `aporte`/`retiro` |
+| `AuditLog` (`audit_logs`) | `actorId` (quien actúa: un admin, o un usuario sin permiso que lo intentó), acción, cuenta afectada, resultado, detalles |
 
-Es un índice de lo que ya está en la cadena, no datos privados. La columna `usuario_id` es de una versión anterior y ya no se usa.
+Notas: la migración `0_baseline` describe lo que ya existía (se marcó como aplicada, no se ejecutó); `20261222000000_roles_auth_audit` **solo agrega** (sin DROP ni renombres), por eso la versión anterior sigue funcionando durante el despliegue. Hay `CHECK` extra: DNI de 8 dígitos, correo en minúsculas, meta positiva. La tabla `cuentas` (de Clerk) se deja intacta y sin uso.
+
+```sh
+npm run db:migrar   # prisma migrate deploy (usa conexión directa, sin "-pooler")
+npm run db:estado
+```
+
+El historial es un índice de lo que está en la cadena; un movimiento nace `PENDING` y solo pasa a `CONFIRMED` cuando la red lo confirma.
 
 ## Variables de entorno
 
-Se definen en `.env.local` (no se sube) y en Vercel. Nunca van valores en el repositorio.
+Se definen en `.env.local` (no se sube) y en Vercel.
 
 | Variable | Uso |
 | --- | --- |
 | `DATABASE_URL` | Conexión de Neon (pooled) |
+| `DIRECT_URL` | Opcional: conexión directa para migraciones. Si falta, se deduce quitando `-pooler` |
 | `STELLAR_FEE_SECRET` | Llave de la cuenta de testnet que paga las comisiones |
-| `ADMIN_CLAVE` | Clave de acceso al panel de administración |
+| `APP_ORIGIN` | Opcional: origen exacto (`https://tu-dominio`) para validar passkeys. Si falta se deduce de los encabezados |
+
+`ADMIN_CLAVE` ya no se usa y puede borrarse.
 
 ## Correrlo en local
 
@@ -166,7 +203,7 @@ Requisitos: Node 22+, y para el contrato Rust, el target `wasm32v1-none` y Stell
 ```sh
 npm install
 # crea .env.local con las variables de arriba
-node --env-file=.env.local scripts/migrar.mjs        # tablas en Neon
+npm run db:migrar                                    # migraciones en Neon
 node --env-file=.env.local scripts/cuenta-comisiones.mjs   # una sola vez: crea STELLAR_FEE_SECRET
 npm run dev
 ```
@@ -175,7 +212,7 @@ Abre http://localhost:3000 (usa `localhost`, no una IP: las passkeys están atad
 
 | Comando | Qué hace |
 | --- | --- |
-| `npm test` | Reglas de dinero y proyección (4 pruebas) |
+| `npm test` | Reglas de dinero, proyección y verificación WebAuthn (11 pruebas) |
 | `npm run lint` | ESLint |
 | `npm run build` | Compilación de producción |
 
@@ -220,7 +257,8 @@ La versión anterior del contrato, sin rendimiento (`CBH6VTNV…`), ya no se usa
 - **Una sola contraparte de rendimiento:** Blend. Si el pool se queda sin liquidez, los retiros esperan.
 - **El historial de Neon es un índice**, no la fuente de verdad. Además, el RPC de Stellar solo conserva eventos unos días, por eso el saldo se lee del contrato y no se reconstruye desde eventos.
 - **La clave del panel de administración es compartida**, sin límite de intentos más allá de una pausa de 0,8 s por intento.
-- **Sin inicio de sesión, cualquiera puede pedir crear cuentas** y así gastar la cuenta de comisiones de testnet. No hay límite de uso por ahora.
+- **Crear cuentas sigue sin sesión ni límite de uso** (es previo al registro): cualquiera puede gastar la cuenta de comisiones de testnet. Falta limitar por IP (Vercel Firewall o similar).
+- **Registro y login con passkey no probados de extremo a extremo en navegador**: la verificación WebAuthn tiene pruebas unitarias y el resto se probó con sesiones sembradas en la base.
 - La cuenta se recuerda solo en el navegador donde se creó (el SDK depende de un indexador público de testnet que a veces responde incompleto). En otro dispositivo, "Ya tengo una cuenta" puede fallar.
 - Las passkeys quedan atadas al dominio: las creadas en `localhost` no sirven en Vercel.
 - Tipo de cambio de demostración fijo (1 XLM = S/ 1).

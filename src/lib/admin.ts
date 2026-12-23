@@ -1,5 +1,6 @@
 import "server-only";
-import { contract, Keypair } from "@stellar/stellar-sdk";
+import { contract, Keypair, StrKey } from "@stellar/stellar-sdk";
+import { cacheLife } from "next/cache";
 import { BLEND_POOL, STELLAR, STROOPS_POR_CENTIMO } from "./stellar";
 
 const ESCALA_B_RATE = BigInt(1_000_000_000_000);
@@ -70,25 +71,43 @@ async function leerCuentaComisiones() {
 
 type Ahorro = { saldo(a: { trabajador: string }): Promise<{ result: bigint }> };
 
-/**
- * Rendimiento de las cuentas registradas en el historial: su saldo real en el
- * contrato menos lo que aportaron. No cuenta depósitos hechos fuera de la app.
- */
-export async function rendimientoRegistradas(
-  cuentas: { cuenta: string; neto: number }[],
-): Promise<number> {
-  if (cuentas.length === 0) return 0;
-  const ahorro = (await contract.Client.from({
+async function clienteAhorro() {
+  return (await contract.Client.from({
     contractId: STELLAR.contratoAhorro,
     rpcUrl: STELLAR.rpcUrl,
     networkPassphrase: STELLAR.networkPassphrase,
   })) as unknown as Ahorro;
-  const saldos = await Promise.all(
-    cuentas.map((c) => ahorro.saldo({ trabajador: c.cuenta })),
-  );
-  const real = saldos.reduce(
-    (total, s) => total + Number(BigInt(s.result) / STROOPS_POR_CENTIMO),
-    0,
-  );
-  return real - cuentas.reduce((total, c) => total + c.neto, 0);
+}
+
+/** Saldo real de una cuenta en el contrato, con rendimiento, en céntimos. Se repite poco: 30 s en caché. */
+async function saldoEnCadena(cuenta: string): Promise<number> {
+  "use cache";
+  cacheLife({ stale: 15, revalidate: 30, expire: 300 });
+  const { result } = await (await clienteAhorro()).saldo({ trabajador: cuenta });
+  return Number(BigInt(result) / STROOPS_POR_CENTIMO);
+}
+
+/** null = no se pudo leer (no se inventa un número). */
+export async function saldoDe(cuenta: string): Promise<number | null> {
+  if (!StrKey.isValidContract(cuenta)) return null;
+  try {
+    return await saldoEnCadena(cuenta);
+  } catch (e) {
+    console.error("No se pudo leer el saldo de", cuenta, e);
+    return null;
+  }
+}
+
+/**
+ * Rendimiento de las cuentas registradas: su saldo real en el contrato menos lo que
+ * aportaron. No cuenta depósitos hechos fuera de la app. null si alguna lectura falló.
+ */
+export async function rendimientoRegistradas(
+  cuentas: { cuenta: string; neto: number }[],
+): Promise<number | null> {
+  if (cuentas.length === 0) return 0;
+  const saldos = await Promise.all(cuentas.map((c) => saldoDe(c.cuenta)));
+  if (saldos.some((s) => s === null)) return null;
+  const real = (saldos as number[]).reduce((t, s) => t + s, 0);
+  return real - cuentas.reduce((t, c) => t + c.neto, 0);
 }

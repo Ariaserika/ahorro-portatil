@@ -1,0 +1,178 @@
+// Esquema de Qolqe / Ahorro Portátil sobre Neon PostgreSQL.
+//
+// `movimientos` y `cuentas` ya existían antes de Prisma. Se conservan tal cual
+// (mismos nombres de tabla y de columna) y las migraciones solo AGREGAN, para no
+// romper la versión desplegada mientras se actualiza.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum TxStatus {
+  PENDING
+  CONFIRMED
+  FAILED
+}
+
+enum AuditAction {
+  USER_SUSPENDED
+  USER_REACTIVATED
+  TX_VERIFIED
+  ADMIN_LOGIN
+  ADMIN_GRANTED
+  UNAUTHORIZED_ACCESS
+}
+
+enum AuditResult {
+  SUCCESS
+  DENIED
+  FAILURE
+}
+
+/// Persona con cuenta. La identidad es una passkey (ver Passkey): no hay contraseña.
+model User {
+  id             String        @id @default(uuid()) @db.Uuid
+  fullName       String        @map("full_name")
+  email          String        @unique
+  /// Documento de identidad; opcional. Único si se informa.
+  dni            String?       @unique
+  /// Se asigna SIEMPRE en el servidor. El registro crea USER; ADMIN solo por script.
+  role           Role          @default(USER)
+  /// Cuenta inteligente (contrato C...) creada con la passkey.
+  stellarAddress String        @unique @map("stellar_address")
+  accountStatus  AccountStatus @default(ACTIVE) @map("account_status")
+  /// Meta de ahorro elegida por el usuario, en céntimos de sol.
+  savingsGoal    Int?          @map("savings_goal")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  passkeys     Passkey[]
+  sessions     Session[]
+  transactions Transaction[]
+  auditsActor  AuditLog[]    @relation("AuditActor")
+  auditsTarget AuditLog[]    @relation("AuditTarget")
+
+  @@index([createdAt])
+  @@index([accountStatus])
+  @@map("users")
+}
+
+/// Credencial WebAuthn. Guarda solo la clave PÚBLICA: la privada nunca sale del dispositivo.
+model Passkey {
+  /// credentialId en base64url
+  id         String    @id
+  userId     String    @map("user_id") @db.Uuid
+  /// 65 bytes, curva P-256 sin comprimir (0x04 + x + y)
+  publicKey  Bytes     @map("public_key")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("passkeys")
+}
+
+/// Sesión del servidor. Se guarda el hash del token, nunca el token.
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// Retos de un solo uso para registro e inicio de sesión con passkey.
+model AuthChallenge {
+  id        String   @id @default(uuid()) @db.Uuid
+  challenge String   @unique
+  purpose   String
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@index([expiresAt])
+  @@map("auth_challenges")
+}
+
+/// Movimientos de ahorro. Es la tabla `movimientos` que ya existía.
+/// Solo se escribe desde el servidor y, para aportes y retiros, tras enviarlos a la red.
+model Transaction {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// 'aporte' | 'retiro' (restricción CHECK que ya existe en la base).
+  type           String   @map("tipo")
+  /// Céntimos de sol.
+  amount         BigInt   @map("monto")
+  /// Cobro, en céntimos, que originó el aporte.
+  income         BigInt?  @map("cobro")
+  stellarTxHash  String?  @unique(map: "movimientos_hash") @map("hash")
+  /// Dirección de la cuenta inteligente del trabajador.
+  stellarAddress String?  @map("cuenta")
+  createdAt      DateTime @default(now()) @map("creado_en") @db.Timestamptz(6)
+
+  userId    String?   @map("user_id") @db.Uuid
+  status    TxStatus  @default(CONFIRMED)
+  network   String    @default("testnet")
+  ledger    Int?
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz(6)
+
+  /// Columna de una versión anterior (otro sistema de sesión). Ya no se usa.
+  legacyUserId String? @map("usuario_id")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([stellarAddress, createdAt(sort: Desc)], map: "movimientos_cuenta")
+  @@index([legacyUserId, createdAt(sort: Desc)], map: "movimientos_usuario")
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([createdAt])
+  @@index([status])
+  @@map("movimientos")
+}
+
+/// Registro de acciones administrativas e intentos no autorizados.
+/// `actorId` es quien ejecuta la acción: un admin, o un usuario sin permiso que lo intentó.
+model AuditLog {
+  id           String      @id @default(uuid()) @db.Uuid
+  actorId      String?     @map("actor_id") @db.Uuid
+  action       AuditAction
+  targetUserId String?     @map("target_user_id") @db.Uuid
+  result       AuditResult
+  details      Json?
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor  User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  target User? @relation("AuditTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([actorId])
+  @@index([action])
+  @@map("audit_logs")
+}
+
+/// Tabla de la época de Clerk. No se usa ni se borra.
+model LegacyAccount {
+  userId    String   @id @map("usuario_id")
+  contract  String   @map("contrato")
+  createdAt DateTime @default(now()) @map("creada_en") @db.Timestamptz(6)
+
+  @@map("cuentas")
+}

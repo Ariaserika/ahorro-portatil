@@ -50,3 +50,6 @@ test_snapshots/
 ndigo_pulso_design_system_md.md
 .vercel
 *.tmp.ts
+
+# cliente de Prisma (se genera con `npm run db:generar` / postinstall)
+/src/generated/
