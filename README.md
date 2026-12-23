@@ -52,7 +52,7 @@ node --env-file=.env.local scripts/crear-admin.mjs correo@ejemplo.com --si
 # Revocar:  ... correo@ejemplo.com --revocar --si   (no deja sin administradores)
 ```
 
-Queda registrado en `audit_logs` (`ADMIN_GRANTED`) y cierra las sesiones de esa cuenta. También existe `npm run admin:crear -- correo@ejemplo.com --si`.
+Queda registrado en `audit_logs` (`ADMIN_GRANTED`) y cierra las sesiones de esa cuenta. También existe `pnpm admin:crear correo@ejemplo.com --si`.
 
 ## Arquitectura
 
@@ -163,7 +163,7 @@ Cubren: aporte y retiro sin rendimiento, crecimiento del saldo con rendimiento, 
 
 ## Base de datos (Neon + Prisma)
 
-Esquema en [`prisma/schema.prisma`](prisma/schema.prisma); migraciones en [`prisma/migrations`](prisma/migrations). Cliente generado en `src/generated/prisma` (no se sube; se crea con `npm install`/`npm run db:generar`).
+Esquema en [`prisma/schema.prisma`](prisma/schema.prisma); migraciones en [`prisma/migrations`](prisma/migrations). Cliente generado en `src/generated/prisma` (no se sube; se crea con `pnpm install`/`pnpm db:generar`).
 
 | Modelo (tabla) | Contenido |
 | --- | --- |
@@ -177,8 +177,8 @@ Esquema en [`prisma/schema.prisma`](prisma/schema.prisma); migraciones en [`pris
 Notas: la migración `0_baseline` describe lo que ya existía (se marcó como aplicada, no se ejecutó); `20261222000000_roles_auth_audit` **solo agrega** (sin DROP ni renombres), por eso la versión anterior sigue funcionando durante el despliegue. Hay `CHECK` extra: DNI de 8 dígitos, correo en minúsculas, meta positiva. La tabla `cuentas` (de Clerk) se deja intacta y sin uso.
 
 ```sh
-npm run db:migrar   # prisma migrate deploy (usa conexión directa, sin "-pooler")
-npm run db:estado
+pnpm db:migrar   # prisma migrate deploy (usa conexión directa, sin "-pooler")
+pnpm db:estado
 ```
 
 El historial es un índice de lo que está en la cadena; un movimiento nace `PENDING` y solo pasa a `CONFIRMED` cuando la red lo confirma.
@@ -201,20 +201,20 @@ Se definen en `.env.local` (no se sube) y en Vercel.
 Requisitos: Node 22+, y para el contrato Rust, el target `wasm32v1-none` y Stellar CLI.
 
 ```sh
-npm install
+pnpm install
 # crea .env.local con las variables de arriba
-npm run db:migrar                                    # migraciones en Neon
+pnpm db:migrar                                    # migraciones en Neon
 node --env-file=.env.local scripts/cuenta-comisiones.mjs   # una sola vez: crea STELLAR_FEE_SECRET
-npm run dev
+pnpm dev
 ```
 
 Abre http://localhost:3000 (usa `localhost`, no una IP: las passkeys están atadas al dominio).
 
 | Comando | Qué hace |
 | --- | --- |
-| `npm test` | Reglas de dinero, proyección y verificación WebAuthn (11 pruebas) |
-| `npm run lint` | ESLint |
-| `npm run build` | Compilación de producción |
+| `pnpm test` | Reglas de dinero, proyección y verificación WebAuthn (11 pruebas) |
+| `pnpm lint` | ESLint |
+| `pnpm build` | Compilación de producción |
 
 ## Despliegue en testnet
 
