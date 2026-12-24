@@ -1,8 +1,10 @@
 # Plan de implementación por funcionalidades
 
-23 dic 2026 · Entrega: 29 dic 2026 · Estado: propuesta, sin implementar
+23 dic 2026 · Entrega: 29 dic 2026 · Actualizado: 24 dic 2026
 
-Cubre las tres funcionalidades clave del [PRD](./PRD%20Ahorro%20Portátil%20-%20Ahorro%20y%20Pensión%20Portátil%20para%20Trabajadores%20Informales.md): disparadores por flujo, Doble Bolsillo y bóveda de micro-ahorro.
+**Estado:** las funcionalidades 1 y 2 ya están integradas en `origin/main`; sus casillas aún no se han revisado una por una. Las funcionalidades 4 y 5 son una propuesta y parten de lo que ya existe en la rama `feat/ui-new-jobs`, todavía sin integrar.
+
+Cubre cinco funcionalidades. Las tres primeras vienen del [PRD](./PRD%20Ahorro%20Portátil%20-%20Ahorro%20y%20Pensión%20Portátil%20para%20Trabajadores%20Informales.md): disparadores por flujo, Doble Bolsillo y bóveda de micro-ahorro. Se suman la racha semanal inteligente y los niveles con objetivo tangible.
 
 ## Punto de partida
 
@@ -11,6 +13,10 @@ Cubre las tres funcionalidades clave del [PRD](./PRD%20Ahorro%20Portátil%20-%20
 | 1. Disparadores por flujo | Porcentaje de un cobro (calculado en la app) y monto fijo | `deposit_split` en el contrato, redondeo y "Día bueno" |
 | 2. Doble Bolsillo | Un solo saldo con retiro inmediato | Todo: dos balances, espera, cancelación y comodín |
 | 3. Bóveda de micro-ahorro | Vault compartido en Blend, reparto proporcional y lectura cada 15 s | Mínimo de S/ 1 en la app y rendimiento por bolsillo |
+| 4. Racha semanal | En `feat/ui-new-jobs`: rachas por día, semana y mes, según el oficio; basta 1 aporte por periodo | Exigir 3 aportes por semana, escudos y lecciones |
+| 5. Niveles y objetivo | Meta en soles; en `feat/ui-new-jobs`, cinco etapas de Qoli según el avance | Nombre y tipo de objetivo, y fecha estimada de llegada |
+
+La tabla describe el punto de partida del 23 de diciembre para las funcionalidades 1 a 3, y el del 24 para la 4 y la 5.
 
 ## Orden de trabajo
 
@@ -20,6 +26,11 @@ Las funcionalidades 1 y 2 cambian el mismo contrato, que no se puede actualizar 
 2. Base común: servidor, migración y lectura de saldos.
 3. Interfaz: funcionalidades 1, 2 y 3.
 4. Despliegue y verificación en testnet.
+5. Integrar `feat/ui-new-jobs` en `main`, porque contiene las rachas, las etapas y la mascota.
+6. Funcionalidad 5: es la más corta y le da sentido al ahorro desde el primer día.
+7. Funcionalidad 4: primero el conteo semanal, luego los escudos y al final las lecciones.
+
+Las funcionalidades 4 y 5 no cambian el contrato ni requieren otro despliegue en testnet.
 
 **Fecha crítica:** para mostrar un retiro real del bolsillo Futuro, hay que solicitarlo a más tardar el 27 de diciembre.
 
@@ -156,9 +167,124 @@ La firma del PRD, `deposit_split(amount, percentage)`, se amplía: `trabajador` 
 
 ---
 
+## Funcionalidad 4: Racha semanal inteligente
+
+**Resultado:** el trabajador mantiene su racha con 3 aportes por semana, y una mala semana no borra su progreso.
+
+### Reglas
+
+| Tema | Regla |
+| --- | --- |
+| Semana | De lunes a domingo, hora de Lima |
+| Semana cumplida | 3 o más aportes confirmados, de cualquier monto; pueden ser del mismo día |
+| Semana en curso | No rompe la racha mientras no termine |
+| Semana sin cumplir | Rompe la racha, salvo que se use un escudo |
+| Efecto del escudo | Conserva la racha, pero esa semana no suma |
+| Cuándo se usa | Lo activa el usuario, para la semana en curso o la inmediatamente anterior |
+| Cómo se gana | Uno por cada 4 semanas cumplidas seguidas, o uno por completar una lección |
+| Límite | 2 escudos guardados como máximo; cada lección da escudo una sola vez |
+
+Ejemplo: 5 semanas cumplidas, una semana con 1 aporte protegida con escudo y otra cumplida dan una racha de 6.
+
+### Decisiones técnicas
+
+- **Fuente de datos:** los aportes confirmados de la tabla `movimientos`, que guardan el hash de cada transacción. No se leen los eventos del contrato porque el RPC de Stellar solo los conserva unos días.
+- **Dónde se calcula:** en el servidor. Si el escudo se controlara en el navegador, cualquiera podría otorgárselo.
+- **Base de datos:** Neon con Prisma, la que usa el proyecto, en lugar de Supabase.
+- **Contrato:** sin cambios. Los escudos no son dinero y no van en la cadena.
+- **Una sola racha:** la semanal reemplaza a las rachas por día y por mes de los oficios. La diaria castiga justo los días sin ingresos que esta funcionalidad quiere perdonar. Se conservan los logros por número de aportes.
+
+### Datos
+
+- [ ] Tabla nueva `escudos`: usuario, origen (`constancia` o `educacion`), referencia, semana protegida (vacía si no se ha usado) y fecha de creación.
+- [ ] Restricción única por usuario y referencia, para no entregar dos veces el mismo escudo.
+- [ ] Restricción única por usuario y semana protegida, para no gastar dos escudos en la misma semana.
+
+### Servidor
+
+- [ ] `src/lib/qoli.ts`: función pura que reciba los aportes, las semanas protegidas y la fecha, y devuelva la racha, los aportes de esta semana y si la semana anterior se puede proteger.
+- [ ] `src/lib/datos/usuario.ts`: ampliar `constanciaUsuario` con la racha y los escudos disponibles.
+- [ ] Entregar el escudo por constancia al llegar a 4, 8, 12… semanas cumplidas seguidas.
+- [ ] Acción `usarEscudo`: exige sesión, comprueba que haya un escudo y que la semana sea válida, y lo gasta en una sola transacción.
+- [ ] Acción `completarLeccion`: comprueba la respuesta en el servidor antes de entregar el escudo.
+
+### Interfaz
+
+- [ ] Dashboard: racha actual, avance de la semana ("2 de 3 aportes") y escudos disponibles.
+- [ ] Botón "Usar escudo", con una confirmación que indique qué semana protege.
+- [ ] Si la semana anterior no se cumplió, avisar hasta cuándo se puede proteger, sin lenguaje de culpa.
+- [ ] Insignia del encabezado: mostrar la racha semanal.
+- [ ] Celebración al cumplir la semana y al ganar un escudo.
+- [ ] Tres lecciones cortas con una pregunta cada una: fondo de emergencia, por qué separar al cobrar y qué es el rendimiento.
+
+### Criterios de aceptación
+
+- [ ] Con 2 aportes la semana no está cumplida; con el tercero, sí.
+- [ ] Tres aportes de S/ 1 valen igual que tres de S/ 100.
+- [ ] Un aporte pendiente o fallido no cuenta.
+- [ ] Un aporte del domingo a las 23:59, hora de Lima, cuenta para esa semana; uno del lunes a las 00:00, para la siguiente.
+- [ ] Un escudo conserva la racha sin aumentarla.
+- [ ] No se puede usar un escudo sin tenerlo, repetirlo en la misma semana ni proteger una semana más antigua que la anterior.
+- [ ] Repetir una lección no entrega otro escudo.
+
+---
+
+## Funcionalidad 5: Niveles y proyección tangible
+
+**Resultado:** el usuario ahorra para algo concreto, como un viaje o un terreno, y ve cuánto le falta para lograrlo.
+
+### Reglas
+
+| Tema | Regla |
+| --- | --- |
+| Objetivo | Un objetivo activo con tipo, nombre y monto. Ejemplo: Viaje, "Cusco con mi familia", S/ 1,500 |
+| Tipos | Viaje, terreno, casa, negocio, estudios u otro |
+| Cuándo se pide | Antes del primer aporte. Quien ya tiene cuenta recibe una invitación para completarlo |
+| Lo que nunca bloquea | Ver el saldo y retirar |
+| Avance | Saldo total de ambos bolsillos, con rendimiento, dividido entre el monto del objetivo |
+| Niveles | Las cinco etapas que ya existen: Terrícola (0%), Cadete (25%), Órbita (50%), Estelar (75%) y Qoyllur (100%) |
+| Fecha estimada | Lo que falta dividido entre el ahorro neto semanal promedio de las últimas 8 semanas |
+| Sin datos suficientes | Con menos de 2 semanas de historial o un promedio de cero o negativo, no se muestra una fecha |
+
+- La fecha estimada no suma rendimiento: el del pool de prueba no es una tasa de referencia.
+- Si el usuario retira dinero o sube el monto, el avance y el nivel pueden bajar. La pantalla debe explicarlo.
+
+### Datos
+
+- [ ] Agregar a `users` las columnas opcionales `goal_type` y `goal_name`. El monto sigue en `savings_goal`.
+- [ ] Conservar las metas actuales: quien solo tiene un monto lo mantiene y se le pide ponerle nombre.
+
+### Servidor
+
+- [ ] `src/lib/validacion.ts`: ampliar `metaSchema` con el tipo y un nombre de 2 a 60 caracteres.
+- [ ] `src/app/(app)/acciones.ts`: guardar tipo, nombre y monto juntos.
+- [ ] `src/lib/ahorro.ts`: función pura que calcule las semanas que faltan, con pruebas.
+- [ ] `src/lib/datos/usuario.ts`: calcular el ahorro neto semanal promedio con movimientos confirmados del contrato vigente.
+
+### Interfaz
+
+- [ ] Formulario de objetivo: tipo con icono, nombre y monto.
+- [ ] Dashboard: reemplazar "Mi meta de ahorro" por el nombre del objetivo, con su avance, lo que falta y el nivel actual.
+- [ ] Mensaje tangible: "Ya tienes el 40% de tu viaje a Cusco. A tu ritmo, llegas en marzo de 2027".
+- [ ] Tras cada aporte, mostrar cuánto acercó al objetivo.
+- [ ] Al llegar al 100%, celebrarlo y ofrecer crear un objetivo nuevo.
+- [ ] Proyección: usar el nombre del objetivo en "Alcanzas tu meta" y "Te faltarían".
+
+### Criterios de aceptación
+
+- [ ] Un usuario nuevo define su objetivo antes de su primer aporte.
+- [ ] Un usuario sin objetivo puede ver su saldo y retirar.
+- [ ] Con S/ 600 ahorrados y un objetivo de S/ 1,500, se muestra 40%, faltan S/ 900 y el nivel es Cadete.
+- [ ] Con ese saldo y un promedio de S/ 50 por semana, se estiman 18 semanas.
+- [ ] Sin historial suficiente se invita a seguir aportando, sin inventar una fecha.
+- [ ] Una meta creada antes del cambio conserva su monto.
+
+---
+
 ## Base común
 
 - [ ] **Migración:** agregar a `movimientos` las columnas opcionales `bolsillo` y `contrato`. No se borra ni renombra nada.
+- [ ] **Migración de las funcionalidades 4 y 5:** crear `escudos` y agregar `goal_type` y `goal_name` a `users`, en una migración aparte y solo con cambios que agregan.
 - [ ] **Totales:** filtrar aportes y retiros por el contrato vigente en `src/lib/datos/usuario.ts` y `src/lib/datos/admin.ts`. Si no, los movimientos del contrato anterior falsearían el rendimiento.
 - [ ] **Lectura:** adaptar `src/lib/cadena.ts` y `src/lib/use-saldo.ts` a `saldos`.
 
@@ -187,7 +313,10 @@ La firma del PRD, `deposit_split(amount, percentage)`, se amplía: `trabajador` 
 | El flujo con passkey no se ha probado de extremo a extremo | Probarlo en cuanto el contrato esté en testnet, antes de pulir la interfaz |
 | Un error en el contrato obliga a desplegar otro | Completar las pruebas antes de desplegar |
 | Blend se queda sin liquidez y demora incluso los retiros de Emergencia | Mostrar un mensaje claro y permitir reintentar; la solicitud no se pierde si el pago falla |
-| No alcanza el tiempo | Recortar primero "Día bueno" y el redondeo en la interfaz; `deposit_split` y los bolsillos son prioritarios |
+| No alcanza el tiempo | Recortar primero las lecciones, luego los escudos. El conteo de 3 aportes por semana y el objetivo con nombre son lo esencial de las funcionalidades 4 y 5 |
+| `feat/ui-new-jobs` se integra tarde y obliga a rehacer trabajo | Integrarla antes de empezar las funcionalidades 4 y 5 |
+| La racha no se puede demostrar con pocos días de uso real | Probar el conteo con fechas simuladas y mostrar en la demostración el avance de la semana en curso |
+| Alguien hace 3 aportes mínimos solo por la racha | Aceptarlo: la racha premia el hábito, no el monto, y los escudos no tienen valor económico |
 
 ## Fuera de alcance
 
@@ -195,3 +324,6 @@ La firma del PRD, `deposit_split(amount, percentage)`, se amplía: `trabajador` 
 - Completar automáticamente el retiro a las 24 horas.
 - Trasladar saldos del contrato anterior.
 - Cambiar el reparto 30/70 por usuario.
+- Varios objetivos de ahorro a la vez.
+- Notificaciones para recordar la racha.
+- Comprar, regalar o transferir escudos.
