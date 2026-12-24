@@ -58,6 +58,10 @@ model User {
   accountStatus  AccountStatus @default(ACTIVE) @map("account_status")
   /// Meta de ahorro elegida por el usuario, en céntimos de sol.
   savingsGoal    Int?          @map("savings_goal")
+  /// Tipo de objetivo: viaje, terreno, casa, negocio, estudios u otro.
+  goalType       String?       @map("goal_type")
+  /// Nombre que el usuario le da a su objetivo, por ejemplo "Cusco con mi familia".
+  goalName       String?       @map("goal_name")
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 

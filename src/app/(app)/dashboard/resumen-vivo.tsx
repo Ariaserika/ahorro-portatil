@@ -6,7 +6,8 @@ import { useState } from "react";
 import { Qoli } from "@/components/qoli";
 import { Barra, Icono, Kpi, boton, campo, chip, etiqueta, tarjeta } from "@/components/ui";
 import { useToast } from "@/components/toast";
-import { aCentimos, soles, solesFino } from "@/lib/ahorro";
+import { aCentimos, fechaEstimada, semanasFaltantes, soles, solesFino } from "@/lib/ahorro";
+import { TIPOS_OBJETIVO, iconoObjetivo } from "@/lib/objetivo";
 import { ETAPAS, indiceEtapa, progresoMeta, ultimoGanado } from "@/lib/qoli";
 import { STROOPS_POR_CENTIMO } from "@/lib/stellar";
 import { useQoli } from "@/lib/use-qoli";
@@ -16,6 +17,13 @@ import { guardarMeta } from "../acciones";
 const MONTOS = [5, 10, 20];
 const aCent = (s: bigint) => Number(s) / Number(STROOPS_POR_CENTIMO);
 const textoBoton = "cursor-pointer font-label text-[14px] font-semibold text-pulso-primary underline";
+/** Chip de texto (tipo de objetivo): como `chip`, pero sin la tipografía monoespaciada de cifras. */
+const chipTexto = (activo: boolean) =>
+  `inline-flex items-center gap-1 rounded-full border px-3 py-2 font-label text-[13px] font-semibold cursor-pointer transition-colors ${
+    activo
+      ? "border-pulso-primary/40 bg-pulso-surface text-pulso-primary"
+      : "border-transparent bg-pulso-surface-high text-pulso-on-surface hover:bg-pulso-surface"
+  }`;
 
 /** Qoli, meta y rendimiento reales: se leen del contrato y se actualizan solos. */
 export function ResumenVivo(p: {
@@ -23,12 +31,18 @@ export function ResumenVivo(p: {
   aportado: number;
   retirado: number;
   meta: number | null;
+  tipoObjetivo: string | null;
+  nombreObjetivo: string | null;
+  promedioSemanal: number;
+  semanasHistorial: number;
 }) {
   const { saldos, fallo } = useSaldo(p.cuenta);
   const router = useRouter();
   const avisar = useToast();
   const [editando, setEditando] = useState(false);
   const [texto, setTexto] = useState(p.meta ? String(p.meta / 100) : "");
+  const [tipo, setTipo] = useState(p.tipoObjetivo ?? TIPOS_OBJETIVO[0].id);
+  const [nombre, setNombre] = useState(p.nombreObjetivo ?? "");
   const [guardando, setGuardando] = useState(false);
   const [monto, setMonto] = useState(10);
 
@@ -41,13 +55,19 @@ export function ResumenVivo(p: {
   const etapa = ETAPAS[indice];
   const ultimo = ultimoGanado(trajes, progreso);
   const siguiente = ETAPAS[indice + 1];
+  const cumplida = !!p.meta && progreso >= 100;
 
-  async function guardar(centimos: number | null) {
+  const faltante = p.meta && saldo !== null ? p.meta - Math.round(saldo) : null;
+  const semanas =
+    faltante !== null && p.semanasHistorial >= 2 ? semanasFaltantes(faltante, p.promedioSemanal) : null;
+  const fecha = semanas !== null && semanas > 0 ? fechaEstimada(new Date(), semanas) : null;
+
+  async function guardar(datos: { centimos: number; tipo: string; nombre: string } | null) {
     setGuardando(true);
-    const r = await guardarMeta({ centimos });
+    const r = await guardarMeta(datos);
     setGuardando(false);
-    if (!r.ok) return avisar("error", r.error ?? "No se pudo guardar la meta.");
-    avisar("ok", centimos ? "Meta guardada." : "Meta quitada.");
+    if (!r.ok) return avisar("error", r.error ?? "No se pudo guardar tu objetivo.");
+    avisar("ok", datos ? "Objetivo guardado." : "Objetivo quitado.");
     setEditando(false);
     router.refresh();
   }
@@ -76,22 +96,22 @@ export function ResumenVivo(p: {
           </Link>
         </section>
 
-        <section aria-label="Tu meta de ahorro" className={`${tarjeta} justify-center`}>
+        <section aria-label="Tu objetivo de ahorro" className={`${tarjeta} justify-center`}>
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-pulso-surface-high text-pulso-primary">
-                <Icono nombre="savings" className="text-[20px]" />
+                <Icono nombre={iconoObjetivo(p.tipoObjetivo)} className="text-[20px]" />
               </span>
               <div>
                 {p.meta && <p className={etiqueta}>{oficio.meta}</p>}
                 <h2 className="font-headline text-[20px] leading-6 font-bold text-pulso-on-surface">
-                  {p.meta ? "Mi meta de ahorro" : "Mi ahorro"}
+                  {p.meta ? (p.nombreObjetivo ?? "Mi meta de ahorro") : "Mi ahorro"}
                 </h2>
               </div>
             </div>
             {!editando && (
               <button type="button" className={textoBoton} onClick={() => setEditando(true)}>
-                {p.meta ? "Cambiar meta" : "Definir meta"}
+                {p.meta ? (p.nombreObjetivo ? "Cambiar objetivo" : "Ponerle nombre") : "Definir objetivo"}
               </button>
             )}
           </div>
@@ -111,35 +131,63 @@ export function ResumenVivo(p: {
 
           {editando ? (
             <form
-              className="flex flex-wrap items-end gap-3"
+              className="flex flex-col gap-3"
               onSubmit={(e) => {
                 e.preventDefault();
                 const c = aCentimos(texto);
                 if (c === null) return avisar("error", "Escribe un monto válido, por ejemplo 500.");
-                guardar(c);
+                if (nombre.trim().length < 2) return avisar("error", "Ponle un nombre de al menos 2 letras.");
+                guardar({ centimos: c, tipo, nombre: nombre.trim() });
               }}
             >
-              <label className={`${etiqueta} flex flex-col gap-1`}>
-                Meta (S/)
-                <input className={`${campo} cifras !w-36`} inputMode="decimal" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="500.00" />
-              </label>
-              <button className={`${boton} !px-5 !py-2.5 !text-[15px]`} disabled={guardando}>Guardar</button>
-              {p.meta && (
-                <button type="button" className={textoBoton} disabled={guardando} onClick={() => guardar(null)}>
-                  Quitar meta
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Tipo de objetivo">
+                {TIPOS_OBJETIVO.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={chipTexto(tipo === t.id)}
+                    aria-pressed={tipo === t.id}
+                    onClick={() => setTipo(t.id)}
+                  >
+                    <Icono nombre={t.icono} className="!text-[15px]" /> {t.nombre}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-end gap-3">
+                <label className={`${etiqueta} flex flex-col gap-1`}>
+                  Nombre de tu objetivo
+                  <input
+                    className={`${campo} !w-48`}
+                    value={nombre}
+                    maxLength={60}
+                    onChange={(e) => setNombre(e.target.value)}
+                    placeholder="Cusco con mi familia"
+                  />
+                </label>
+                <label className={`${etiqueta} flex flex-col gap-1`}>
+                  Monto (S/)
+                  <input className={`${campo} cifras !w-32`} inputMode="decimal" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="500.00" />
+                </label>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <button className={`${boton} !px-5 !py-2.5 !text-[15px]`} disabled={guardando}>Guardar</button>
+                {p.meta && (
+                  <button type="button" className={textoBoton} disabled={guardando} onClick={() => guardar(null)}>
+                    Quitar objetivo
+                  </button>
+                )}
+                <button type="button" className={textoBoton} onClick={() => setEditando(false)}>
+                  Cancelar
                 </button>
-              )}
-              <button type="button" className={textoBoton} onClick={() => setEditando(false)}>
-                Cancelar
-              </button>
+              </div>
             </form>
           ) : p.meta ? (
             <>
-              <Barra valor={progreso} etiqueta="Avance hacia tu meta" />
+              <Barra valor={progreso} etiqueta="Avance hacia tu objetivo" />
               {saldo !== null && (
                 <div className="flex flex-wrap items-center justify-between gap-x-3 font-label text-[12px]">
                   <span className="text-pulso-on-surface-variant">
-                    {progreso >= 100 ? "¡Meta cumplida!" : `Te faltan ${soles(p.meta - Math.round(saldo))}`}
+                    {progreso >= 100 ? "¡Objetivo cumplido!" : `Te faltan ${soles(p.meta - Math.round(saldo))}`}
                   </span>
                   {siguiente && (
                     <span className="font-semibold text-pulso-tertiary">
@@ -148,10 +196,23 @@ export function ResumenVivo(p: {
                   )}
                 </div>
               )}
+              {saldo !== null && !cumplida && (
+                <p className="text-[13px] text-pulso-on-surface-variant">
+                  Ya tienes el {Math.floor(progreso)}% de «{p.nombreObjetivo ?? "tu objetivo"}».{" "}
+                  {fecha
+                    ? `A tu ritmo, llegas en ${fecha}.`
+                    : "Sigue aportando para ver cuándo llegarías."}
+                </p>
+              )}
+              {cumplida && (
+                <p className="text-[13px] font-semibold text-pulso-secondary">
+                  ¡Lograste «{p.nombreObjetivo ?? "tu objetivo"}»! Cuando quieras, define uno nuevo.
+                </p>
+              )}
             </>
           ) : (
             <p className="text-[14px] text-pulso-on-surface-variant">
-              Ponerte una meta ayuda a ahorrar con constancia. Defínela cuando quieras.
+              Ponerte un objetivo con nombre ayuda a ahorrar con constancia. Defínelo cuando quieras.
             </p>
           )}
 

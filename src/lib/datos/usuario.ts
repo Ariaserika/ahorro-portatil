@@ -2,7 +2,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { cache } from "react";
 import { prisma } from "../prisma";
-import { calcularConstancia } from "../qoli";
+import { calcularConstancia, semanaLima } from "../qoli";
 import { estadoEnRed } from "../red";
 import { STELLAR } from "../stellar";
 import { exigirUsuario } from "../sesion";
@@ -22,7 +22,30 @@ export type ResumenUsuario = {
   evolucion: { fecha: string; neto: number }[];
   recientes: Mov[];
   pendientes: number;
+  /** Ahorro neto por semana (hora de Lima), promediado sobre las últimas 8 semanas completas. */
+  promedioSemanal: number;
+  /** Semanas entre el primer movimiento confirmado y hoy; con menos de 2, no alcanza para estimar. */
+  semanasHistorial: number;
 };
+
+/** Ritmo de ahorro reciente, para la fecha estimada de la funcionalidad 5. */
+function ritmoSemanal(confirmados: { createdAt: Date; type: string; amount: bigint }[], hoy: Date) {
+  if (confirmados.length === 0) return { promedioSemanal: 0, semanasHistorial: 0 };
+  const semanaActual = semanaLima(hoy);
+  const primera = confirmados.reduce((min, t) => Math.min(min, semanaLima(t.createdAt)), semanaActual);
+  const semanasHistorial = semanaActual - primera + 1;
+
+  // Últimas 8 semanas completas, sin contar la semana en curso.
+  const desde = Math.max(primera, semanaActual - 8);
+  let neto = 0;
+  for (const t of confirmados) {
+    const s = semanaLima(t.createdAt);
+    if (s >= desde && s < semanaActual) neto += t.type === "aporte" ? Number(t.amount) : -Number(t.amount);
+  }
+  const semanasConsideradas = semanaActual - desde;
+  const promedioSemanal = semanasConsideradas > 0 ? neto / semanasConsideradas : 0;
+  return { promedioSemanal, semanasHistorial };
+}
 
 /** Rachas y número de aportes confirmados. La usan el encabezado y Mi ahorro. */
 export const constanciaUsuario = cache(async () => {
@@ -97,6 +120,7 @@ export async function resumenUsuario(): Promise<ResumenUsuario> {
     }),
     prisma.transaction.count({ where: { userId: u.id, status: "PENDING" } }),
   ]);
+  const { promedioSemanal, semanasHistorial } = ritmoSemanal(confirmados, new Date());
   return {
     aportado,
     retirado,
@@ -105,6 +129,8 @@ export async function resumenUsuario(): Promise<ResumenUsuario> {
     evolucion: [...porDia].map(([fecha, n]) => ({ fecha, neto: n })),
     recientes: recientes.map(aMov),
     pendientes,
+    promedioSemanal,
+    semanasHistorial,
   };
 }
 

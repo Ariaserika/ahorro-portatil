@@ -22,7 +22,16 @@ export default async function Page() {
     <>
       <CabeceraPagina titulo={`Hola, ${primerNombre}`} descripcion="Así va tu ahorro hoy." />
       <InvitacionOficio cuenta={u.stellarAddress} />
-      <ResumenVivo cuenta={u.stellarAddress} aportado={r.aportado} retirado={r.retirado} meta={u.savingsGoal} />
+      <ResumenVivo
+        cuenta={u.stellarAddress}
+        aportado={r.aportado}
+        retirado={r.retirado}
+        meta={u.savingsGoal}
+        tipoObjetivo={u.goalType}
+        nombreObjetivo={u.goalName}
+        promedioSemanal={r.promedioSemanal}
+        semanasHistorial={r.semanasHistorial}
+      />
       <Aviso>Red de pruebas (testnet): no hay dinero real. En esta demostración, 1 XLM equivale a S/ 1.</Aviso>
 
       <div className="grid gap-4 lg:grid-cols-5">

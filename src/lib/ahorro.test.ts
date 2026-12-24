@@ -5,8 +5,10 @@ import {
   calcularAporte,
   calcularCobro,
   calcularRedondeo,
+  fechaEstimada,
   proyectar,
   netoAportado,
+  semanasFaltantes,
   type Movimiento,
 } from "./ahorro.ts";
 
@@ -61,4 +63,23 @@ test("Día bueno duplica el porcentaje", () => {
   assert.equal(r.total, 1410);
   const tope = calcularCobro(4700, { porcentaje: 60, redondeo: false, diaBueno: true });
   assert.equal(tope.total, 0);
+});
+
+test("con S/ 600 ahorrados, objetivo de S/ 1,500 y S/ 50 por semana, faltan 18 semanas", () => {
+  assert.equal(semanasFaltantes(150000 - 60000, 5000), 18);
+});
+
+test("sin faltante no hacen falta semanas", () => {
+  assert.equal(semanasFaltantes(0, 5000), 0);
+  assert.equal(semanasFaltantes(-100, 5000), 0);
+});
+
+test("sin ritmo de ahorro no se inventa una fecha", () => {
+  assert.equal(semanasFaltantes(90000, 0), null);
+  assert.equal(semanasFaltantes(90000, -500), null);
+});
+
+test("la fecha estimada cae en el mes y año correctos", () => {
+  assert.equal(fechaEstimada(new Date("2026-12-24T00:00:00.000Z"), 18), "abril de 2027");
+  assert.equal(fechaEstimada(new Date("2026-12-24T00:00:00.000Z"), 0), "diciembre de 2026");
 });

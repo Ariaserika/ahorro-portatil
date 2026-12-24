@@ -87,7 +87,7 @@ export type Constancia = Record<Exclude<Ritmo, "aportes">, Racha> & { aportes: n
 /** Número de día en hora de Lima (UTC-5, sin horario de verano). */
 const diaLima = (f: Date) => Math.floor((f.getTime() - 5 * 3600_000) / 86_400_000);
 /** Las semanas empiezan en lunes; el día 0 (1 ene 1970) fue jueves. */
-const semanaLima = (f: Date) => Math.floor((diaLima(f) + 3) / 7);
+export const semanaLima = (f: Date) => Math.floor((diaLima(f) + 3) / 7);
 const mesLima = (f: Date) => {
   const l = new Date(f.getTime() - 5 * 3600_000);
   return l.getUTCFullYear() * 12 + l.getUTCMonth();

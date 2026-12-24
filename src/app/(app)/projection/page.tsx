@@ -13,7 +13,7 @@ export default async function Page() {
   return (
     <>
       <CabeceraPagina titulo="Proyección" descripcion="Calcula cuánto podrías juntar y compara escenarios de rendimiento." />
-      <Calculadora cuenta={u.stellarAddress} meta={u.savingsGoal} />
+      <Calculadora cuenta={u.stellarAddress} meta={u.savingsGoal} nombreObjetivo={u.goalName} />
     </>
   );
 }

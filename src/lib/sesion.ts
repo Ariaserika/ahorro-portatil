@@ -24,6 +24,8 @@ export type UsuarioSesion = {
   stellarAddress: string;
   createdAt: Date;
   savingsGoal: number | null;
+  goalType: string | null;
+  goalName: string | null;
 };
 
 export async function crearSesion(userId: string) {
@@ -76,6 +78,8 @@ export const obtenerSesion = cache(async (): Promise<UsuarioSesion | null> => {
     stellarAddress: u.stellarAddress,
     createdAt: u.createdAt,
     savingsGoal: u.savingsGoal,
+    goalType: u.goalType,
+    goalName: u.goalName,
   };
 });
 
