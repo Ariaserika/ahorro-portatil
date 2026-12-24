@@ -271,12 +271,12 @@ La versión anterior del contrato, sin rendimiento (`CBH6VTNV…`), ya no se usa
 - Las passkeys quedan atadas al dominio: las creadas en `localhost` no sirven en Vercel.
 - Tipo de cambio de demostración fijo (1 XLM = S/ 1).
 
+## Equipo
 
+| Integrante | GitHub |
+|---|---|
+| Diego Armando Bejarano Trujillano | [@diegodolu](https://github.com/diegodolu) |
+| Erika Arias Bustos | [@Ariaserika](https://github.com/Ariaserika) |
+| Jairo Sebastian Ramses Lajo Huanaco | [@jairoxzn](https://github.com/jairoxzn) |
 
-
-**Equipo**
-Integrante	GitHub
-Diego Armando Bejarano Trujillano	@diegodolu
-Erika Arias Bustos	@Ariaserika
-Jairo Sebastian Ramses Lajo Huanaco	@jairoxzn
 
