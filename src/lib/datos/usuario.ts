@@ -2,7 +2,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { cache } from "react";
 import { prisma } from "../prisma";
-import { calcularConstancia, semanaLima } from "../qoli";
+import { MAX_ESCUDOS, SEMANAS_POR_ESCUDO, calcularConstancia, calcularRachaSemanal, semanaLima, type EstadoRacha } from "../qoli";
 import { estadoEnRed } from "../red";
 import { STELLAR } from "../stellar";
 import { exigirUsuario } from "../sesion";
@@ -55,6 +55,49 @@ export const constanciaUsuario = cache(async () => {
     select: { createdAt: true },
   });
   return calcularConstancia(aportes.map((t) => t.createdAt), new Date());
+});
+
+export type EstadoRachaUsuario = EstadoRacha & {
+  escudosDisponibles: number;
+  /** Ids de las lecciones (funcionalidad 4) ya completadas: cada una da su escudo una sola vez. */
+  leccionesCompletadas: string[];
+};
+
+/**
+ * Racha semanal y escudos (funcionalidad 4). Otorga el escudo por constancia (cada
+ * `SEMANAS_POR_ESCUDO` semanas seguidas) si todavía hay sitio para guardarlo.
+ */
+export const rachaYEscudos = cache(async (): Promise<EstadoRachaUsuario> => {
+  const u = await exigirUsuario();
+  const [aportes, escudos] = await Promise.all([
+    prisma.transaction.findMany({
+      where: { userId: u.id, status: "CONFIRMED", type: "aporte" },
+      select: { createdAt: true },
+    }),
+    prisma.escudo.findMany({ where: { userId: u.id } }),
+  ]);
+  const protegidas = escudos.flatMap((e) => (e.semanaProtegida !== null ? [e.semanaProtegida] : []));
+  const racha = calcularRachaSemanal(aportes.map((t) => t.createdAt), protegidas, new Date());
+
+  let escudosDisponibles = escudos.filter((e) => e.semanaProtegida === null).length;
+  const yaGanadosPorConstancia = escudos.filter((e) => e.origen === "constancia").length;
+  const hitosAlcanzados = Math.floor(racha.racha / SEMANAS_POR_ESCUDO);
+  if (hitosAlcanzados > yaGanadosPorConstancia && escudosDisponibles < MAX_ESCUDOS) {
+    try {
+      await prisma.escudo.create({
+        data: { userId: u.id, origen: "constancia", referencia: `hito-${yaGanadosPorConstancia + 1}` },
+      });
+      escudosDisponibles++;
+    } catch {
+      // Dos solicitudes a la vez: el índice único (usuario, referencia) ya lo otorgó. Se ignora.
+    }
+  }
+
+  return {
+    ...racha,
+    escudosDisponibles,
+    leccionesCompletadas: escudos.filter((e) => e.origen === "educacion").map((e) => e.referencia),
+  };
 });
 
 /** Lo que la red ya resolvió pero quedó marcado PENDING (por ejemplo, si se cortó la espera). */

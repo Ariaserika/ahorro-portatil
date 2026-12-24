@@ -6,11 +6,13 @@ import {
   alternarTraje,
   atuendoInicial,
   calcularConstancia,
+  calcularRachaSemanal,
   celebracionesDe,
   desbloqueados,
   indiceEtapa,
   leerAtuendo,
   progresoMeta,
+  semanaLima,
   textoCuenta,
   trajesDeEtapa,
   ultimoGanado,
@@ -99,4 +101,65 @@ test("celebra el cambio de etapa y la constancia de cada oficio", () => {
   assert.deepEqual(tipos({ ritmo: "semanas", cada: 6 }), []); // esa semana ya contaba
   assert.deepEqual(tipos({ ritmo: "dias", cada: 14 }), []);
   assert.equal(textoCuenta(1, "meses"), "1 mes");
+});
+
+test("racha semanal: hacen falta 3 aportes confirmados para cumplir la semana", () => {
+  const hoy = new Date("2026-12-23T12:00:00Z"); // miércoles, semana del 21 al 27
+  const r = (...x: string[]) => calcularRachaSemanal(x.map((d) => new Date(d)), [], hoy);
+
+  assert.deepEqual(r("2026-12-22T10:00:00Z", "2026-12-22T11:00:00Z"), {
+    racha: 0,
+    semanaActual: semanaLima(hoy),
+    aportesEstaSemana: 2,
+    cumplidaEstaSemana: false,
+    anteriorProtegible: true, // la semana anterior tampoco tiene aportes
+  });
+
+  const conTres = r("2026-12-22T10:00:00Z", "2026-12-22T11:00:00Z", "2026-12-23T09:00:00Z");
+  assert.equal(conTres.aportesEstaSemana, 3);
+  assert.equal(conTres.cumplidaEstaSemana, true);
+  assert.equal(conTres.racha, 1);
+});
+
+test("tres aportes de S/ 1 cuentan igual que tres de S/ 100 para la racha", () => {
+  // calcularRachaSemanal solo recibe fechas: el monto no influye en el conteo.
+  const hoy = new Date("2026-12-23T12:00:00Z");
+  const r = calcularRachaSemanal(
+    ["2026-12-21T10:00:00Z", "2026-12-21T11:00:00Z", "2026-12-21T12:00:00Z"].map((d) => new Date(d)),
+    [],
+    hoy,
+  );
+  assert.equal(r.cumplidaEstaSemana, true);
+});
+
+test("un escudo conserva la racha sin aumentarla, y la rompe si falta", () => {
+  const hoy = new Date("2026-12-23T12:00:00Z"); // semana en curso: 21-27 dic
+  const semanaAnterior = semanaLima(hoy) - 1; // 14-20 dic, sin aportes
+
+  const aportes = ["2026-12-21T10:00:00Z", "2026-12-21T11:00:00Z", "2026-12-21T12:00:00Z", "2026-12-08T10:00:00Z", "2026-12-08T11:00:00Z", "2026-12-08T12:00:00Z"].map(
+    (d) => new Date(d),
+  );
+
+  // Sin escudo, la semana sin aportes rompe la racha: solo cuenta la semana en curso.
+  assert.equal(calcularRachaSemanal(aportes, [], hoy).racha, 1);
+
+  // Con un escudo en la semana sin aportes, la racha sigue hasta la semana previa (7-13 dic) cumplida.
+  assert.equal(calcularRachaSemanal(aportes, [semanaAnterior], hoy).racha, 3);
+});
+
+test("la semana anterior solo se puede proteger si no llegó a 3 aportes y no tiene ya un escudo", () => {
+  const hoy = new Date("2026-12-23T12:00:00Z");
+  const semanaAnterior = semanaLima(hoy) - 1;
+  const conUnAporte = calcularRachaSemanal(["2026-12-15T10:00:00Z"].map((d) => new Date(d)), [], hoy);
+  assert.equal(conUnAporte.anteriorProtegible, true);
+
+  const cumplida = calcularRachaSemanal(
+    ["2026-12-15T10:00:00Z", "2026-12-16T10:00:00Z", "2026-12-17T10:00:00Z"].map((d) => new Date(d)),
+    [],
+    hoy,
+  );
+  assert.equal(cumplida.anteriorProtegible, false);
+
+  const yaProtegida = calcularRachaSemanal([], [semanaAnterior], hoy);
+  assert.equal(yaProtegida.anteriorProtegible, false);
 });

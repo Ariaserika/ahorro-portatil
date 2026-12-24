@@ -2,7 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { InsigniaConstancia, MarcaOficio } from "@/components/oficio";
 import { Shell } from "@/components/shell";
 import { EsqueletoPagina } from "@/components/ui";
-import { constanciaUsuario } from "@/lib/datos/usuario";
+import { constanciaUsuario, rachaYEscudos } from "@/lib/datos/usuario";
 import { exigirUsuario } from "@/lib/sesion";
 import { cerrarSesion } from "../(auth)/acciones";
 
@@ -17,11 +17,11 @@ const ITEMS = [
 
 async function ShellUsuario({ children }: { children: ReactNode }) {
   const u = await exigirUsuario();
-  const constancia = await constanciaUsuario();
+  const [constancia, racha] = await Promise.all([constanciaUsuario(), rachaYEscudos()]);
   return (
     <Shell
       marca={<MarcaOficio cuenta={u.stellarAddress} nombre={u.fullName} />}
-      insignia={<InsigniaConstancia cuenta={u.stellarAddress} constancia={constancia} />}
+      insignia={<InsigniaConstancia cuenta={u.stellarAddress} constancia={constancia} racha={racha} />}
       items={ITEMS}
       nombre={u.fullName}
       rol="USER"

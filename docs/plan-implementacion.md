@@ -196,26 +196,26 @@ Ejemplo: 5 semanas cumplidas, una semana con 1 aporte protegida con escudo y otr
 
 ### Datos
 
-- [ ] Tabla nueva `escudos`: usuario, origen (`constancia` o `educacion`), referencia, semana protegida (vacía si no se ha usado) y fecha de creación.
-- [ ] Restricción única por usuario y referencia, para no entregar dos veces el mismo escudo.
-- [ ] Restricción única por usuario y semana protegida, para no gastar dos escudos en la misma semana.
+- [x] Tabla nueva `escudos`: usuario, origen (`constancia` o `educacion`), referencia, semana protegida (vacía si no se ha usado) y fecha de creación.
+- [x] Restricción única por usuario y referencia, para no entregar dos veces el mismo escudo.
+- [x] Restricción única por usuario y semana protegida, para no gastar dos escudos en la misma semana.
 
 ### Servidor
 
-- [ ] `src/lib/qoli.ts`: función pura que reciba los aportes, las semanas protegidas y la fecha, y devuelva la racha, los aportes de esta semana y si la semana anterior se puede proteger.
-- [ ] `src/lib/datos/usuario.ts`: ampliar `constanciaUsuario` con la racha y los escudos disponibles.
-- [ ] Entregar el escudo por constancia al llegar a 4, 8, 12… semanas cumplidas seguidas.
-- [ ] Acción `usarEscudo`: exige sesión, comprueba que haya un escudo y que la semana sea válida, y lo gasta en una sola transacción.
-- [ ] Acción `completarLeccion`: comprueba la respuesta en el servidor antes de entregar el escudo.
+- [x] `src/lib/qoli.ts`: función pura que reciba los aportes, las semanas protegidas y la fecha, y devuelva la racha, los aportes de esta semana y si la semana anterior se puede proteger.
+- [x] `src/lib/datos/usuario.ts`: nueva `rachaYEscudos`, separada de `constanciaUsuario`, con la racha y los escudos disponibles (se mantiene `constanciaUsuario` intacta para no afectar las celebraciones por oficio que ya dependían de ella).
+- [x] Entregar el escudo por constancia al llegar a 4, 8, 12… semanas cumplidas seguidas.
+- [x] Acción `usarEscudo`: exige sesión, comprueba que haya un escudo y que la semana sea válida, y lo gasta en una sola transacción.
+- [x] Acción `completarLeccion`: comprueba la respuesta en el servidor antes de entregar el escudo.
 
 ### Interfaz
 
-- [ ] Dashboard: racha actual, avance de la semana ("2 de 3 aportes") y escudos disponibles.
-- [ ] Botón "Usar escudo", con una confirmación que indique qué semana protege.
-- [ ] Si la semana anterior no se cumplió, avisar hasta cuándo se puede proteger, sin lenguaje de culpa.
-- [ ] Insignia del encabezado: mostrar la racha semanal.
-- [ ] Celebración al cumplir la semana y al ganar un escudo.
-- [ ] Tres lecciones cortas con una pregunta cada una: fondo de emergencia, por qué separar al cobrar y qué es el rendimiento.
+- [x] Dashboard: racha actual, avance de la semana ("2 de 3 aportes") y escudos disponibles.
+- [x] Botón "Usar escudo", con una confirmación que indique qué semana protege.
+- [x] Si la semana anterior no se cumplió, avisar hasta cuándo se puede proteger, sin lenguaje de culpa.
+- [x] Insignia del encabezado: mostrar la racha semanal.
+- [ ] Celebración al cumplir la semana y al ganar un escudo. Se dejó como mensaje en línea en la tarjeta del dashboard; falta el modal de `Celebracion` que ya usan las demás celebraciones.
+- [x] Tres lecciones cortas con una pregunta cada una: fondo de emergencia, por qué separar al cobrar y qué es el rendimiento.
 
 ### Criterios de aceptación
 

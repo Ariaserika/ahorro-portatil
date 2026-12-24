@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { cuentaDe, textoCuenta, type Constancia } from "@/lib/qoli";
+import { APORTES_POR_SEMANA, cuentaDe, textoCuenta, type Constancia, type EstadoRacha } from "@/lib/qoli";
 import { useOficio } from "@/lib/use-qoli";
 import { Icono, botonSec, iconoMarca, tarjeta, titulo } from "./ui";
 
@@ -23,21 +23,44 @@ export function MarcaOficio({ cuenta, nombre }: { cuenta: string; nombre: string
   );
 }
 
-/** Constancia según el ritmo del oficio: días, semanas, meses o aportes. */
-export function InsigniaConstancia({ cuenta, constancia }: { cuenta: string; constancia: Constancia }) {
+/**
+ * Insignia del encabezado: la racha semanal (3+ aportes por semana, con escudos) manda
+ * siempre que exista; si todavía no hay ninguna, se conserva el logro por aportes del oficio.
+ */
+export function InsigniaConstancia({
+  cuenta,
+  constancia,
+  racha,
+}: {
+  cuenta: string;
+  constancia: Constancia;
+  racha: EstadoRacha;
+}) {
   const { oficio, cargado } = useOficio(cuenta);
-  const { ritmo } = oficio.constancia;
-  const n = cuentaDe(constancia, ritmo);
-  if (!cargado || n === 0) return null;
-  const detalle = ritmo === "aportes" ? "Aportes confirmados" : "Seguidos ahorrando";
+  if (!cargado) return null;
+  if (racha.racha > 0) {
+    return (
+      <span
+        title={`${APORTES_POR_SEMANA} aportes o más por semana`}
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-pulso-tertiary-container px-3 py-1 font-label text-[12px] font-semibold text-white"
+      >
+        <Icono nombre="local_fire_department" className="[font-variation-settings:'FILL'_1] !text-[16px]" />
+        {textoCuenta(racha.racha, "semanas")}
+        <span className="sr-only">. {APORTES_POR_SEMANA} aportes o más por semana</span>
+      </span>
+    );
+  }
+  if (oficio.constancia.ritmo !== "aportes") return null;
+  const n = cuentaDe(constancia, "aportes");
+  if (n === 0) return null;
   return (
     <span
-      title={detalle}
+      title="Aportes confirmados"
       className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-pulso-tertiary-container px-3 py-1 font-label text-[12px] font-semibold text-white"
     >
       <Icono nombre="local_fire_department" className="[font-variation-settings:'FILL'_1] !text-[16px]" />
-      {textoCuenta(n, ritmo)}
-      <span className="sr-only">. {detalle}</span>
+      {textoCuenta(n, "aportes")}
+      <span className="sr-only">. Aportes confirmados</span>
     </span>
   );
 }
