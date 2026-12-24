@@ -32,25 +32,52 @@ Qolqe es una billetera de ahorro y pensión portátil para trabajadores informal
 
 | Incluido | Fuera de alcance (por ahora) |
 | --- | --- |
-| Contrato Soroban de ahorro con aportes y retiro | Integración real con una AFP/ONP o el regulador |
+| Contrato Soroban de ahorro con aportes divididos por cobro (`deposit_split`) y dos bolsillos: Emergencia y Futuro | Integración real con una AFP/ONP o el regulador |
 | Passkey para alta sin seed phrase (Smart Account Kit) | Pago de pensión vitalicia automatizada |
-| Depósito manual simulando el descuento automático de una app de gig-work | Integración real con Didi, Uber o Rappi |
-| Rendimiento del ahorro vía DeFindex o Blend | Producto de seguro o garantía estatal |
+| Botón "registrar cobro" que simula el pago de una app de gig-work | Integración real por webhook con Didi, Uber o Rappi |
+| Bóveda compartida de micro-ahorro desde S/ 1, con rendimiento vía DeFindex o Blend | Producto de seguro o garantía estatal |
 | Dashboard de saldo y proyección a futuro | App móvil nativa (queda como web/PWA) |
+
+## Funcionalidades clave
+
+### 1. Disparadores dinámicos por flujo (`deposit_split`)
+
+- **Problema que resuelve:** un trabajador informal no tiene sueldo fijo, así que un débito automático mensual (como el de un banco tradicional) falla cuando no hay saldo ese día.
+- **Para el usuario:** cada vez que cobra (un viaje, una venta, un delivery), la app le ofrece separar un porcentaje (5%, 10% o 15%) o un monto fijo de ese cobro. También puede redondear hacia arriba (si cobra S/ 47, ahorra S/ 3 extra) o tocar el botón rápido "Día bueno" en una jornada de buenos ingresos para aportar más de lo habitual.
+- **Técnicamente:** la función `deposit_split(amount, percentage)` del contrato Soroban calcula el monto a reservar en el momento del depósito. En el MVP se simula con el botón "registrar cobro" dentro de la app; a futuro se conecta por webhook a las apps de gig-work donde el trabajador ya recibe sus pagos.
+
+### 2. Doble Bolsillo con fricción inteligente
+
+- **Problema que resuelve:** si el retiro es demasiado fácil, la persona rompe el ahorro ante el primer antojo; si es imposible, no confía en meter su dinero por miedo a no poder sacarlo en una emergencia real.
+- **Para el usuario:** cada aporte se divide automáticamente en dos bolsillos:
+
+| Bolsillo | Parte del aporte | Retiro |
+| --- | --- | --- |
+| Emergencia | 30% | Inmediato, sin preguntas |
+| Futuro | 70% | Se hace efectivo tras una espera de 24 horas, cancelable |
+
+- **Comodín de retiro urgente:** una vez cada 6 meses puede sacar del bolsillo Futuro sin esperar, pensado para emergencias reales y sin penalizar su rendimiento.
+- **Técnicamente:** dos balances separados por usuario dentro del mismo contrato. El retiro del bolsillo Futuro usa `ledger.timestamp()` para calcular si ya pasaron 24 horas desde la solicitud, y permite cancelarla mientras corre ese plazo.
+
+### 3. Bóveda de micro-ahorro acumulativo
+
+- **Problema que resuelve:** los productos de ahorro tradicionales (plazos fijos, fondos) piden montos mínimos altos; alguien que gana S/ 30-50 al día no puede entrar ahí.
+- **Para el usuario:** empieza a ahorrar desde S/ 1, sin mínimo bancario ni comisión por la frecuencia de sus aportes (así deposite 10 veces al día), y ve crecer el rendimiento acumulado en tiempo real en su dashboard.
+- **Técnicamente:** el contrato agrupa los micro-depósitos de todos los usuarios en un vault compartido conectado a un protocolo de rendimiento (Blend o DeFindex), que reparte la ganancia en proporción al saldo de cada quien, actualizada diariamente.
 
 ## Flujos de usuario clave
 
 1. Alta: el trabajador se registra con passkey (huella o Face ID), sin crear ni anotar ninguna frase semilla.
-2. Aporte: cada vez que cobra (un viaje, una venta), separa un monto fijo o un porcentaje que se deposita en su cuenta de ahorro.
+2. Aporte: cada vez que cobra (un viaje, una venta), separa un porcentaje (5%, 10% o 15%) o un monto fijo, con opción de redondear o usar "Día bueno". El aporte se reparte solo: 30% al bolsillo Emergencia y 70% al bolsillo Futuro.
 3. Rendimiento: el saldo acumulado genera interés a través de un protocolo DeFi (DeFindex o Blend) mientras no lo retira.
-4. Consulta: en cualquier momento ve su saldo, su historial de aportes y la proyección de cuánto tendría ahorrado a una fecha futura.
-5. Retiro: puede retirar libremente (ahorro) o, en una versión más madura, programar un retiro mensual a partir de cierta edad (pensión).
+4. Consulta: en cualquier momento ve el saldo de cada bolsillo, su historial de aportes y la proyección de cuánto tendría ahorrado a una fecha futura.
+5. Objetivo: el usuario debe tener un objetivo de ahorro claro, para que no se sienta abstracto; puede ser, por ejemplo, un viaje o un terreno.
 
 ## Arquitectura técnica
 
-- Contrato Soroban (Rust SDK 30.0.0) que lleva el saldo de cada trabajador y las reglas de aporte y retiro.
+- Contrato Soroban (Rust SDK 30.0.0) que lleva los dos balances de cada trabajador (Emergencia y Futuro), la división del aporte (`deposit_split`) y las reglas de retiro: espera de 24 horas, cancelación y comodín cada 6 meses.
 - Smart Account Kit y el tutorial Passkey Guestbook para el alta sin seed phrase.
-- DeFindex o Blend para que el saldo acumulado genere rendimiento mientras está depositado.
+- DeFindex o Blend como destino del vault compartido, para que el saldo acumulado genere rendimiento mientras está depositado.
 - Stellar Wallets Kit para conectar el aporte desde una wallet existente cuando el trabajador ya tiene una.
 - RPC queryEvents para que el saldo y el historial sean verificables públicamente, sin backend de confianza.
 - Frontend en Lovable (React y Supabase), con el mismo patrón usado en Vigía, adaptado a este flujo de ahorro.
@@ -66,7 +93,8 @@ Qolqe es una billetera de ahorro y pensión portátil para trabajadores informal
 | Riesgo | Mitigación |
 | --- | --- |
 | El trabajador no confía en dejar su ahorro en una app | Transparencia total vía RPC y alianza con una caja o cooperativa regulada y conocida localmente |
-| Volatilidad del rendimiento DeFi | Usar protocolos con track record (Blend) y permitir retiro inmediato sin penalidad |
+| Volatilidad del rendimiento DeFi | Usar protocolos con track record (Blend) y permitir retiro sin penalidad: inmediato en Emergencia, y en 24 horas o con el comodín en Futuro |
+| La espera de 24 horas genera desconfianza | Explicarla antes del primer aporte, mantener el 30% siempre disponible y ofrecer el comodín de retiro urgente |
 | Baja adopción si depende de que el trabajador actúe manualmente | Integrar el descuento automático directamente en el flujo de pago de la plataforma de gig-work |
 | Regulación de pensiones en Perú | Posicionarlo primero como ahorro, no como pensión formal, mientras se explora una alianza regulatoria |
 
