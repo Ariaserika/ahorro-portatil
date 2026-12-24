@@ -2,7 +2,7 @@
 
 // Envía a testnet lo que el trabajador ya firmó con su passkey y paga la comisión.
 //  - Crear una cuenta inteligente: permitido sin sesión (es el paso previo al registro).
-//  - Aportar o retirar: exige una sesión de trabajador activo y que la cuenta del
+//  - Aportar, retirar, solicitar o cancelar un retiro: exige una sesión activa y que la cuenta del
 //    movimiento sea LA SUYA. Además de la firma de la cuenta, que el contrato verifica.
 // Cada aporte o retiro se anota como PENDING al enviarlo y pasa a CONFIRMED o FAILED
 // según lo que diga la red: nunca se muestra como exitoso lo que no se confirmó.
@@ -77,7 +77,9 @@ export async function enviar(
       return { ok: false, error: "La red rechazó la transacción." };
     }
 
-    if (operacion.tipo !== "crear") {
+    // Solicitar y cancelar un retiro se envían, pero no mueven dinero: no se anotan.
+    const movimiento = operacion.tipo === "aporte" || operacion.tipo === "retiro";
+    if (movimiento) {
       // El cobro sale de los argumentos firmados, no de lo que diga el navegador.
       const cobro =
         operacion.tipo === "aporte" && operacion.cobroStroops
@@ -91,6 +93,8 @@ export async function enviar(
             income: cobro,
             stellarTxHash: envio.hash,
             stellarAddress: operacion.trabajador,
+            bolsillo: operacion.tipo === "retiro" ? operacion.bolsillo : null,
+            contrato: STELLAR.contratoAhorro,
             userId: usuarioId,
             status: "PENDING",
             network: "testnet",
@@ -100,7 +104,7 @@ export async function enviar(
     }
 
     const final = await servidor.pollTransaction(envio.hash, { attempts: 30 });
-    if (operacion.tipo !== "crear") {
+    if (movimiento) {
       await prisma.transaction
         .updateMany({
           where: { stellarTxHash: envio.hash },
