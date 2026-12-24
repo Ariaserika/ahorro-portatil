@@ -7,7 +7,7 @@ Proyecto para **Stellar Hacks: Full Orbit** (DoraHacks). El detalle del producto
 - App: https://ahorro-portatil.vercel.app
 - Red: **Stellar testnet**. No hay dinero real.
 
-> **Estado honesto.** El contrato está desplegado y probado en vivo en testnet. La app web compila y está desplegada, pero el flujo completo con passkey (crear cuenta, aportar y retirar desde el navegador) **todavía no se ha probado de extremo a extremo**. Ver [Estado y limitaciones](#estado-y-limitaciones).
+> **Estado honesto.** El contrato con doble bolsillo está desplegado en testnet y probado con pruebas unitarias; el contrato anterior sí se probó en vivo con Blend. La app web compila y está desplegada, pero el flujo completo con passkey (crear cuenta, aportar y retirar desde el navegador) **todavía no se ha probado de extremo a extremo**. Ver [Estado y limitaciones](#estado-y-limitaciones).
 
 ---
 
@@ -95,7 +95,7 @@ Ideas clave:
 ```
 contracts/ahorro/        Contrato Soroban
   src/lib.rs               aportar · retirar · saldo · participaciones
-  src/test.rs              6 pruebas con un pool de Blend simulado
+  src/test.rs              18 pruebas con un pool de Blend simulado
   wasm/blend_pool.wasm     WASM del pool, solo para generar el cliente tipado
 prisma/                  Esquema y migraciones (Neon)
 scripts/
@@ -150,21 +150,21 @@ Código: [`contracts/ahorro/src/lib.rs`](contracts/ahorro/src/lib.rs). Se inicia
 
 ```sh
 cd contracts/ahorro
-cargo test            # 6 pruebas
+cargo test            # 18 pruebas
 stellar contract build
 ```
 
-Cubren: aporte y retiro sin rendimiento, crecimiento del saldo con rendimiento, reparto correcto entre dos trabajadores que entran en momentos distintos, imposibilidad de retirar lo ajeno, montos inválidos y retiro sin la firma del dueño. Usan un pool simulado, no el Blend real; la integración real se probó en vivo en testnet (abajo).
+Cubren: reparto 30/70 y residuo a Futuro, `deposit_split` con redondeo y "Día bueno", retiro inmediato de Emergencia, espera de 24 horas (falla un segundo antes y funciona a las 24 horas exactas), cancelación y nueva solicitud, comodín cada 180 días, rendimiento igual en ambos bolsillos, reparto entre trabajadores que entran en momentos distintos, imposibilidad de retirar lo ajeno, montos inválidos y operaciones sin la firma del dueño. Usan un pool simulado, no el Blend real; la integración real se probó en vivo en testnet (abajo).
 
 ## Servidor: qué acepta `enviar.ts`
 
 [`src/app/dashboard/enviar.ts`](src/app/dashboard/enviar.ts) paga las comisiones, así que es estricto:
 
-1. Aportar y retirar exigen sesión de trabajador activo y que la cuenta del movimiento sea la suya; además de la firma de la cuenta, que verifica el contrato. Crear una cuenta inteligente se permite sin sesión (es el paso previo al registro).
-2. Solo acepta **crear una cuenta inteligente** (con el hash exacto del WASM de la cuenta) o llamar a **`aportar` / `retirar` del contrato de ahorro**. Cualquier otra operación se rechaza.
+1. Aportar, retirar, solicitar o cancelar un retiro exigen sesión de trabajador activo y que la cuenta del movimiento sea la suya; además de la firma de la cuenta, que verifica el contrato. Crear una cuenta inteligente se permite sin sesión (es el paso previo al registro).
+2. Solo acepta **crear una cuenta inteligente** (con el hash exacto del WASM de la cuenta) o llamar a `aportar`, `deposit_split`, `retirar_emergencia`, `solicitar_retiro`, `cancelar_retiro`, `completar_retiro` o `retiro_urgente` **del contrato de ahorro**. Cualquier otra operación se rechaza; `retirar` ya no existe porque permitiría saltarse la espera de 24 horas. Solicitar y cancelar se envían pero no se anotan como movimientos.
 3. Exige **una sola** autorización y rechaza las de tipo "cuenta origen", que usarían la llave del servidor.
 4. Simula la transacción y rechaza si la comisión supera 2 XLM.
-5. Espera la confirmación y solo entonces anota el movimiento (hash, monto, cobro) en Neon.
+5. Anota el movimiento (hash, monto, cobro, bolsillo y contrato) en Neon como `PENDING` y lo pasa a `CONFIRMED` o `FAILED` según lo que diga la red. El cobro de un `deposit_split` sale de los argumentos firmados, no de lo que envía el navegador.
 
 ## Base de datos (Neon + Prisma)
 
@@ -246,8 +246,8 @@ La versión anterior del contrato, sin rendimiento (`CBH6VTNV…`), ya no se usa
 
 **Hecho**
 
-- Contrato con rendimiento vía Blend, 6 pruebas y verificación en testnet.
-- Un solo flujo: cobro en soles → aporte firmado con passkey → contrato → pool.
+- Contrato con rendimiento vía Blend, doble bolsillo (30 % Emergencia / 70 % Futuro con espera de 24 horas y comodín cada 180 días), disparadores por flujo (`deposit_split`, redondeo y "Día bueno") y 18 pruebas, desplegado en testnet.
+- Flujo: cobro en soles → aporte firmado con passkey → contrato → pool, con tarjetas por bolsillo y saldo por bolsillo en el dashboard.
 - Saldo leído del contrato; historial verificable por hash.
 - Despliegue en Vercel y base en Neon.
 
