@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { leerSaldos } from "./cadena";
 
-export type Saldos = { disponible: bigint; ahorrado: bigint };
+export type Saldos = Awaited<ReturnType<typeof leerSaldos>>;
 
 /** Saldo real de la cuenta, leído del contrato y refrescado solo cada 15 s. */
 export function useSaldo(cuenta: string) {

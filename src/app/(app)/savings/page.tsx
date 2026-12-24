@@ -24,7 +24,7 @@ export default async function Page({ searchParams }: PageProps<"/savings">) {
 
   return (
     <>
-      <CabeceraPagina titulo="Mi ahorro" descripcion="Aporta, retira y mira cómo crece. Cada operación la firmas tú con tu passkey." />
+      <CabeceraPagina titulo="Mi ahorro" descripcion="Registra tus cobros, retira de Emergencia cuando lo necesites y protege tu Futuro. Cada operación la firmas tú con tu passkey." />
       <Ahorro cuenta={u.stellarAddress} aportado={r.aportado} retirado={r.retirado} meta={u.savingsGoal} constancia={constancia} montoInicial={montoInicial} key={montoInicial} />
 
       <section className={tarjeta}>

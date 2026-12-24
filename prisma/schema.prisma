@@ -127,6 +127,10 @@ model Transaction {
   stellarTxHash  String?  @unique(map: "movimientos_hash") @map("hash")
   /// Dirección de la cuenta inteligente del trabajador.
   stellarAddress String?  @map("cuenta")
+  /// 'emergencia' | 'futuro' en los retiros; vacío en los aportes (se reparten 30/70).
+  bolsillo       String?
+  /// Dirección del contrato con el que se hizo el movimiento.
+  contrato       String?
   createdAt      DateTime @default(now()) @map("creado_en") @db.Timestamptz(6)
 
   userId    String?   @map("user_id") @db.Uuid

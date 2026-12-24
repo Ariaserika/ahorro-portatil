@@ -5,6 +5,7 @@ import { leerCadena, rendimientoRegistradas, saldoDe } from "../admin";
 import { prisma } from "../prisma";
 import { estadoEnRed } from "../red";
 import { auditar, exigirAdmin } from "../sesion";
+import { STELLAR } from "../stellar";
 import type {
   cambioEstadoSchema,
   filtroAuditoriaSchema,
@@ -38,14 +39,14 @@ export async function resumenGeneral() {
     }),
     prisma.transaction.groupBy({
       by: ["type"],
-      where: { status: "CONFIRMED" },
+      where: { status: "CONFIRMED", contrato: STELLAR.contratoAhorro },
       _sum: { amount: true },
       _count: true,
     }),
     prisma.$queryRaw<{ cuenta: string; neto: number }[]>`
       SELECT cuenta, SUM(CASE WHEN tipo = 'aporte' THEN monto ELSE -monto END)::float8 AS neto
       FROM movimientos
-      WHERE status = 'CONFIRMED' AND cuenta IS NOT NULL
+      WHERE status = 'CONFIRMED' AND contrato = ${STELLAR.contratoAhorro} AND cuenta IS NOT NULL
       GROUP BY cuenta LIMIT 200`,
     prisma.transaction.findMany({
       where: { stellarTxHash: { not: null } },
@@ -128,12 +129,15 @@ export async function distribucion() {
             ELSE 'Más de S/ 1000'
           END AS tramo
         FROM users u LEFT JOIN movimientos m ON m.user_id = u.id AND m.status = 'CONFIRMED'
+          AND m.contrato = ${STELLAR.contratoAhorro}
         WHERE u.role = 'USER' GROUP BY u.id
       ) t GROUP BY tramo`,
     prisma.$queryRaw<{ promedio: number | null }[]>`
       SELECT AVG(neto)::float8 AS promedio FROM (
         SELECT SUM(CASE WHEN tipo = 'aporte' THEN monto ELSE -monto END) AS neto
-        FROM movimientos WHERE status = 'CONFIRMED' AND user_id IS NOT NULL GROUP BY user_id
+        FROM movimientos
+        WHERE status = 'CONFIRMED' AND contrato = ${STELLAR.contratoAhorro} AND user_id IS NOT NULL
+        GROUP BY user_id
       ) t WHERE neto > 0`,
   ]);
   const orden = ["Sin ahorro", "Menos de S/ 100", "S/ 100 – 500", "S/ 500 – 1000", "Más de S/ 1000"];
@@ -192,6 +196,7 @@ export async function listarUsuarios(f: z.infer<typeof filtroUsuariosSchema>) {
              COALESCE(SUM(m.monto) FILTER (WHERE m.tipo = 'retiro'), 0)::float8 AS retirado
       FROM users u
       LEFT JOIN movimientos m ON m.user_id = u.id AND m.status = 'CONFIRMED'
+        AND m.contrato = ${STELLAR.contratoAhorro}
       ${donde}
       GROUP BY u.id
       ORDER BY ${COLUMNAS_ORDEN[f.orden]} ${dir}, u.id
@@ -223,7 +228,9 @@ export async function detalleUsuario(id: string) {
     }),
     saldoDe(u.stellarAddress),
   ]);
-  const confirmados = movs.filter((m) => m.status === "CONFIRMED");
+  const confirmados = movs.filter(
+    (m) => m.status === "CONFIRMED" && m.contrato === STELLAR.contratoAhorro,
+  );
   const suma = (t: string) =>
     confirmados.filter((m) => m.type === t).reduce((a, m) => a + Number(m.amount), 0);
   return {

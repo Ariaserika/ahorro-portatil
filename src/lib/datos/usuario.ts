@@ -4,6 +4,7 @@ import { cache } from "react";
 import { prisma } from "../prisma";
 import { calcularConstancia } from "../qoli";
 import { estadoEnRed } from "../red";
+import { STELLAR } from "../stellar";
 import { exigirUsuario } from "../sesion";
 import { aMov, armarPagina, paginar, rangoFechas, type Mov } from "./comun";
 import type { z } from "zod";
@@ -66,7 +67,7 @@ export async function resumenUsuario(): Promise<ResumenUsuario> {
   const u = await exigirUsuario();
   await reconciliarPendientes(u.id);
   const confirmados = await prisma.transaction.findMany({
-    where: { userId: u.id, status: "CONFIRMED" },
+    where: { userId: u.id, status: "CONFIRMED", contrato: STELLAR.contratoAhorro },
     orderBy: { createdAt: "asc" },
   });
   let aportado = 0;
