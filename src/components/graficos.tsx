@@ -46,16 +46,19 @@ function Ejes({ marcas, tope, formato }: { marcas: number[]; tope: number; forma
 
 function Tabla({ filas, columnas }: { filas: (string | number)[][]; columnas: string[] }) {
   return (
-    <table className="sr-only">
-      <thead>
-        <tr>{columnas.map((c) => <th key={c}>{c}</th>)}</tr>
-      </thead>
-      <tbody>
-        {filas.map((f, i) => (
-          <tr key={i}>{f.map((c, j) => <td key={j}>{c}</td>)}</tr>
-        ))}
-      </tbody>
-    </table>
+    // En un div: una tabla no respeta el ancho de `sr-only` y ensancharía la página.
+    <div className="sr-only">
+      <table>
+        <thead>
+          <tr>{columnas.map((c) => <th key={c}>{c}</th>)}</tr>
+        </thead>
+        <tbody>
+          {filas.map((f, i) => (
+            <tr key={i}>{f.map((c, j) => <td key={j}>{c}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

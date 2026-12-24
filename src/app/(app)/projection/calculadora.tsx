@@ -111,7 +111,7 @@ export function Calculadora({ cuenta, meta }: { cuenta: string; meta: number | n
         <>
           <section className="grid gap-4 sm:grid-cols-3">
             {filas.map((f) => (
-              <div key={f.nombre} className="flex flex-col gap-1 rounded-3xl border border-pulso-outline-variant bg-pulso-surface p-4">
+              <div key={f.nombre} className="flex flex-col gap-1 rounded-3xl border border-pulso-outline-variant bg-pulso-tarjeta p-4 shadow-sm">
                 <span className={etiqueta}>{f.nombre} · {f.tasa}% anual</span>
                 <span className="cifras text-[26px] leading-[32px] font-semibold text-pulso-on-surface">{soles(f.total)}</span>
                 <span className="text-[13px] text-pulso-on-surface-variant">

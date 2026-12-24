@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Direccion } from "@/components/direccion";
-import { Badge, CabeceraPagina, fechaLima, tarjeta, titulo } from "@/components/ui";
+import { OficioPerfil } from "@/components/oficio";
+import { Badge, CabeceraPagina, Icono, botonSec, fechaLima, iconoMarca, tarjeta, titulo } from "@/components/ui";
 import { exigirUsuario } from "@/lib/sesion";
 import { prisma } from "@/lib/prisma";
+import { cerrarSesion } from "../../(auth)/acciones";
 
 // Depende de la sesión: siempre se resuelve en el servidor, no puede ser una navegación instantánea.
 export const instant = false;
@@ -36,7 +38,12 @@ export default async function Page() {
     <>
       <CabeceraPagina titulo="Perfil" />
       <section className={tarjeta}>
-        <h2 className={titulo}>Tus datos</h2>
+        <div className="flex items-center gap-3">
+          <span className={`${iconoMarca} h-12 w-12 font-headline text-[22px] font-bold`} aria-hidden="true">
+            {u.fullName.charAt(0).toUpperCase()}
+          </span>
+          <h2 className={titulo}>Tus datos</h2>
+        </div>
         <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
           {filas.map(([t, v]) => (
             <div key={t} className="flex flex-col gap-0.5">
@@ -49,6 +56,13 @@ export default async function Page() {
           Tu rol lo asigna la plataforma y no se puede cambiar desde aquí. Tu llave privada nunca sale de tu dispositivo.
         </p>
       </section>
+      <OficioPerfil cuenta={u.stellarAddress} />
+      {/* En escritorio esta acción está en la barra lateral. */}
+      <form action={cerrarSesion} className="lg:hidden">
+        <button className={`${botonSec} w-full !py-3`}>
+          <Icono nombre="logout" className="text-[20px]" /> Cerrar sesión
+        </button>
+      </form>
     </>
   );
 }

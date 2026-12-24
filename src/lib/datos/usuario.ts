@@ -1,6 +1,8 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
+import { cache } from "react";
 import { prisma } from "../prisma";
+import { calcularConstancia } from "../qoli";
 import { estadoEnRed } from "../red";
 import { STELLAR } from "../stellar";
 import { exigirUsuario } from "../sesion";
@@ -21,6 +23,16 @@ export type ResumenUsuario = {
   recientes: Mov[];
   pendientes: number;
 };
+
+/** Rachas y número de aportes confirmados. La usan el encabezado y Mi ahorro. */
+export const constanciaUsuario = cache(async () => {
+  const u = await exigirUsuario();
+  const aportes = await prisma.transaction.findMany({
+    where: { userId: u.id, status: "CONFIRMED", type: "aporte" },
+    select: { createdAt: true },
+  });
+  return calcularConstancia(aportes.map((t) => t.createdAt), new Date());
+});
 
 /** Lo que la red ya resolvió pero quedó marcado PENDING (por ejemplo, si se cortó la espera). */
 async function reconciliarPendientes(userId: string) {

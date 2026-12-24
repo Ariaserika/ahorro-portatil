@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GraficoLinea } from "@/components/graficos";
+import { InvitacionOficio } from "@/components/oficio";
 import { Aviso, CabeceraPagina, EstadoVacio, Icono, estadoTx, fechaLima, tarjeta, titulo } from "@/components/ui";
 import { soles } from "@/lib/ahorro";
 import { resumenUsuario } from "@/lib/datos/usuario";
@@ -10,7 +11,7 @@ import { ResumenVivo } from "./resumen-vivo";
 // Depende de la sesión: siempre se resuelve en el servidor, no puede ser una navegación instantánea.
 export const instant = false;
 
-export const metadata: Metadata = { title: "Resumen" };
+export const metadata: Metadata = { title: "Inicio" };
 
 export default async function Page() {
   const u = await exigirUsuario();
@@ -20,9 +21,9 @@ export default async function Page() {
   return (
     <>
       <CabeceraPagina titulo={`Hola, ${primerNombre}`} descripcion="Así va tu ahorro hoy." />
-      <Aviso>Red de pruebas (testnet): no hay dinero real. En esta demostración, 1 XLM equivale a S/ 1.</Aviso>
-
+      <InvitacionOficio cuenta={u.stellarAddress} />
       <ResumenVivo cuenta={u.stellarAddress} aportado={r.aportado} retirado={r.retirado} meta={u.savingsGoal} />
+      <Aviso>Red de pruebas (testnet): no hay dinero real. En esta demostración, 1 XLM equivale a S/ 1.</Aviso>
 
       <div className="grid gap-4 lg:grid-cols-5">
         <section className={`${tarjeta} lg:col-span-3`}>
@@ -83,7 +84,7 @@ export default async function Page() {
             Simula aportes diarios o mensuales y compara escenarios de rendimiento.
           </p>
         </div>
-        <Link href="/projection" className="inline-flex shrink-0 items-center gap-2 rounded-full bg-pulso-primary px-5 py-2.5 font-label text-[14px] font-semibold text-pulso-on-primary">
+        <Link href="/projection" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-pulso-primary px-5 py-2.5 font-label text-[14px] font-semibold text-pulso-on-primary">
           <Icono nombre="trending_up" className="text-[18px]" /> Abrir proyección
         </Link>
       </section>
