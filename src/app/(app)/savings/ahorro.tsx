@@ -5,14 +5,20 @@ import { useRef, useState, type FormEvent } from "react";
 import { Confirmar } from "@/components/confirmar";
 import { Kpi, boton, botonSec, campo, etiqueta, tarjeta, titulo } from "@/components/ui";
 import { useToast } from "@/components/toast";
-import { aCentimos, calcularAporte, soles, solesFino } from "@/lib/ahorro";
+import {
+  MINIMO_MONTO_FIJO,
+  aCentimos,
+  calcularCobro,
+  soles,
+  solesFino,
+} from "@/lib/ahorro";
 import { contratoAhorro, crearKit, type Kit } from "@/lib/cadena";
 import { STELLAR, STROOPS_POR_CENTIMO } from "@/lib/stellar";
 import { useSaldo } from "@/lib/use-saldo";
 import { enviar } from "../../enviar";
 
-const PORCENTAJES = [5, 10, 15, 20];
-const MONTOS = [5, 10, 20, 50];
+const PORCENTAJES = [5, 10, 15];
+const MONTOS = [1, 5, 10, 20, 50];
 const chip = (activo: boolean) =>
   `rounded-full py-2 cifras text-[13px] font-semibold cursor-pointer transition-colors ${
     activo
@@ -22,7 +28,16 @@ const chip = (activo: boolean) =>
 const aStroops = (c: number) => BigInt(c) * STROOPS_POR_CENTIMO;
 const aCent = (s: bigint) => Number(s) / Number(STROOPS_POR_CENTIMO);
 
-type Pendiente = { operacion: "aportar" | "retirar"; centimos: number; cobro?: number };
+type Pendiente =
+  | { operacion: "aportar"; centimos: number }
+  | {
+      operacion: "deposit_split";
+      centimos: number; // total que se depositará
+      cobro: number;
+      porcentaje: number;
+      extra: number;
+    }
+  | { operacion: "retirar"; centimos: number };
 
 export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }) {
   const router = useRouter();
@@ -33,6 +48,8 @@ export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }
   const [modo, setModo] = useState<"cobro" | "monto">("cobro");
   const [cobro, setCobro] = useState("");
   const [porcentaje, setPorcentaje] = useState(10);
+  const [redondeo, setRedondeo] = useState(false);
+  const [diaBueno, setDiaBueno] = useState(false);
   const [monto, setMonto] = useState("");
   const [retiro, setRetiro] = useState("");
   const [ocupado, setOcupado] = useState(false);
@@ -41,7 +58,9 @@ export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }
   const ahorrado = saldos ? aCent(saldos.ahorrado) : 0;
   const cobroC = aCentimos(cobro);
   const montoC = aCentimos(monto);
-  const aporte = modo === "cobro" ? (cobroC ? calcularAporte(cobroC, porcentaje) : 0) : (montoC ?? 0);
+  const calculo = calcularCobro(cobroC ?? 0, { porcentaje, redondeo, diaBueno });
+  const montoBajo = modo === "monto" && montoC !== null && montoC < MINIMO_MONTO_FIJO;
+  const aporte = modo === "cobro" ? calculo.total : montoBajo ? 0 : (montoC ?? 0);
   const retiroC = aCentimos(retiro);
   const disponibleC = saldos ? aCent(saldos.disponible) : 0;
   const aporteValido = aporte > 0 && (!saldos || aporte <= disponibleC);
@@ -85,27 +104,34 @@ export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }
     try {
       const kit = await kitConectado();
       const contrato = await contratoAhorro();
-      const tx = await contrato[pendiente.operacion]({
-        trabajador: p.cuenta,
-        monto: aStroops(pendiente.centimos),
-      });
+      const tx =
+        pendiente.operacion === "deposit_split"
+          ? await contrato.deposit_split({
+              trabajador: p.cuenta,
+              amount: aStroops(pendiente.cobro),
+              percentage: pendiente.porcentaje,
+              extra: aStroops(pendiente.extra),
+            })
+          : await contrato[pendiente.operacion]({
+              trabajador: p.cuenta,
+              monto: aStroops(pendiente.centimos),
+            });
       await kit.sign(tx); // aquí se pide la huella
       const op = tx.built?.operations[0];
       if (op?.type !== "invokeHostFunction") throw new Error("Transacción inesperada.");
       const envio = await enviar(
         op.func.toXdr("base64"),
         (op.auth ?? []).map((a) => a.toXdr("base64")),
-        pendiente.cobro,
       );
       // Solo se celebra lo que la red confirmó.
       if (!envio.ok) throw new Error(envio.error);
       avisar(
         "ok",
-        pendiente.operacion === "aportar"
+        pendiente.operacion !== "retirar"
           ? `Aporte de ${soles(pendiente.centimos)} confirmado en Stellar.`
           : `Retiro de ${soles(pendiente.centimos)} confirmado en Stellar.`,
       );
-      if (pendiente.operacion === "aportar") {
+      if (pendiente.operacion !== "retirar") {
         setCobro("");
         setMonto("");
       } else setRetiro("");
@@ -124,11 +150,17 @@ export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }
   function pedirAporte(e: FormEvent) {
     e.preventDefault();
     if (!aporteValido) return;
-    setPendiente({
-      operacion: "aportar",
-      centimos: aporte,
-      cobro: modo === "cobro" ? (cobroC ?? undefined) : undefined,
-    });
+    if (modo === "cobro" && cobroC) {
+      setPendiente({
+        operacion: "deposit_split",
+        centimos: calculo.total,
+        cobro: cobroC,
+        porcentaje: calculo.porcentaje,
+        extra: calculo.extra,
+      });
+    } else {
+      setPendiente({ operacion: "aportar", centimos: aporte });
+    }
   }
   function pedirRetiro(e: FormEvent) {
     e.preventDefault();
@@ -159,7 +191,7 @@ export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }
 
       <div className="grid gap-4 lg:grid-cols-2">
         <form onSubmit={pedirAporte} className={tarjeta}>
-          <h2 className={titulo}>Depositar</h2>
+          <h2 className={titulo}>Registrar cobro</h2>
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Cómo calcular el aporte">
             <button type="button" className={chip(modo === "cobro")} aria-pressed={modo === "cobro"} onClick={() => setModo("cobro")}>
               % de un cobro
@@ -176,7 +208,7 @@ export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }
               </label>
               <div>
                 <p className={`${etiqueta} mb-2`}>¿Cuánto separar?</p>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   {PORCENTAJES.map((x) => (
                     <button type="button" key={x} className={chip(x === porcentaje)} aria-pressed={x === porcentaje} onClick={() => setPorcentaje(x)}>
                       {x}%
@@ -184,6 +216,23 @@ export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }
                   ))}
                 </div>
               </div>
+              <div className="flex flex-col gap-2">
+                <label className="flex cursor-pointer items-center gap-2 text-[14px] text-pulso-on-surface">
+                  <input type="checkbox" checked={redondeo} onChange={(e) => setRedondeo(e.target.checked)} />
+                  Redondear al siguiente múltiplo de S/ 10
+                </label>
+                <label className="flex cursor-pointer items-center gap-2 text-[14px] text-pulso-on-surface">
+                  <input type="checkbox" checked={diaBueno} onChange={(e) => setDiaBueno(e.target.checked)} />
+                  Día bueno: separar el doble ({porcentaje * 2}%)
+                </label>
+              </div>
+              {calculo.total > 0 && (
+                <p className="cifras text-[14px] text-pulso-on-surface-variant">
+                  {calculo.porcentaje}% de {soles(cobroC ?? 0)} = {soles(calculo.base)}
+                  {calculo.extra > 0 && ` + ${soles(calculo.extra)} de redondeo`} ={" "}
+                  <strong className="text-pulso-on-surface">{soles(calculo.total)}</strong>
+                </p>
+              )}
             </>
           ) : (
             <>
@@ -191,7 +240,7 @@ export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }
                 Monto a depositar (S/)
                 <input className={`${campo} cifras`} inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="10.00" />
               </label>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-5 gap-2">
                 {MONTOS.map((x) => (
                   <button type="button" key={x} className={chip(montoC === x * 100)} onClick={() => setMonto(String(x))}>
                     S/ {x}
@@ -200,6 +249,7 @@ export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }
               </div>
             </>
           )}
+          {montoBajo && <p className="text-[14px] text-pulso-error">El monto mínimo es S/ 1.</p>}
           {aporte > 0 && saldos && aporte > disponibleC && (
             <p className="text-[14px] text-pulso-error">No tienes XLM de prueba suficientes para este aporte.</p>
           )}

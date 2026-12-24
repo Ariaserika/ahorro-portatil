@@ -44,6 +44,12 @@ export type Kit = Awaited<ReturnType<typeof crearKit>>;
 
 type Args = { trabajador: string; monto: bigint };
 type Ahorro = {
+  deposit_split(a: {
+    trabajador: string;
+    amount: bigint;
+    percentage: number;
+    extra: bigint;
+  }): Promise<contract.AssembledTransaction<unknown>>;
   aportar(a: Args): Promise<contract.AssembledTransaction<unknown>>;
   retirar(a: Args): Promise<contract.AssembledTransaction<unknown>>;
   saldo(a: { trabajador: string }): Promise<{ result: bigint }>;

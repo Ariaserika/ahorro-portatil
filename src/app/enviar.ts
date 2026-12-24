@@ -26,7 +26,6 @@ export type Resultado = { ok: true; hash: string } | { ok: false; error: string 
 export async function enviar(
   funcXdr: string,
   authXdr: string[],
-  cobroCentimos?: number,
 ): Promise<Resultado> {
   const secreto = process.env.STELLAR_FEE_SECRET;
   if (!secreto) {
@@ -79,11 +78,10 @@ export async function enviar(
     }
 
     if (operacion.tipo !== "crear") {
+      // El cobro sale de los argumentos firmados, no de lo que diga el navegador.
       const cobro =
-        operacion.tipo === "aporte" &&
-        Number.isSafeInteger(cobroCentimos) &&
-        cobroCentimos! > 0
-          ? BigInt(cobroCentimos!)
+        operacion.tipo === "aporte" && operacion.cobroStroops
+          ? operacion.cobroStroops / STROOPS_POR_CENTIMO
           : null;
       await prisma.transaction
         .create({

@@ -217,3 +217,47 @@ fn nadie_retira_sin_la_firma_del_dueno() {
     assert!(e.ahorro.try_retirar(&ana, &100).is_err());
     assert_eq!(e.ahorro.saldo(&ana), 100);
 }
+
+#[test]
+fn deposit_split_deposita_porcentaje_mas_extra_en_una_sola_firma() {
+    let e = preparar();
+    let ana = trabajador(&e, 10_000);
+    // Cobro de 470, 10 % = 47, más 30 de redondeo = 77.
+    assert_eq!(e.ahorro.deposit_split(&ana, &470, &10, &30), 77);
+    assert_eq!(e.ahorro.saldo(&ana), 77);
+    assert_eq!(e.token.balance(&ana), 10_000 - 77);
+    // "Día bueno": 15 % duplicado = 30 % del cobro.
+    assert_eq!(e.ahorro.deposit_split(&ana, &470, &30, &0), 77 + 141);
+}
+
+#[test]
+fn deposit_split_rechaza_valores_invalidos() {
+    let e = preparar();
+    let ana = trabajador(&e, 1_000);
+    assert_eq!(
+        e.ahorro.try_deposit_split(&ana, &0, &10, &0),
+        Err(Ok(Error::MontoInvalido))
+    );
+    assert_eq!(
+        e.ahorro.try_deposit_split(&ana, &100, &10, &-1),
+        Err(Ok(Error::MontoInvalido))
+    );
+    assert_eq!(
+        e.ahorro.try_deposit_split(&ana, &100, &0, &0),
+        Err(Ok(Error::PorcentajeInvalido))
+    );
+    assert_eq!(
+        e.ahorro.try_deposit_split(&ana, &100, &101, &0),
+        Err(Ok(Error::PorcentajeInvalido))
+    );
+    assert_eq!(e.ahorro.saldo(&ana), 0);
+}
+
+#[test]
+fn deposit_split_exige_la_firma_del_dueno() {
+    let e = preparar();
+    let ana = trabajador(&e, 1_000);
+    e.env.set_auths(&[]);
+    assert!(e.ahorro.try_deposit_split(&ana, &100, &10, &0).is_err());
+    assert_eq!(e.ahorro.saldo(&ana), 0);
+}

@@ -5,7 +5,14 @@ import { STELLAR } from "./stellar";
 // (que paga la comisión) y el registro (que comprueba la creación de la cuenta).
 export type Operacion =
   | { tipo: "crear" }
-  | { tipo: "aporte" | "retiro"; trabajador: string; stroops: bigint };
+  | { tipo: "retiro"; trabajador: string; stroops: bigint }
+  | {
+      tipo: "aporte";
+      trabajador: string;
+      stroops: bigint;
+      /** Cobro que originó el aporte, en stroops (solo con `deposit_split`). */
+      cobroStroops?: bigint;
+    };
 
 export function interpretar(func: xdr.HostFunction): Operacion | null {
   if (func.type === "hostFunctionTypeInvokeContract") {
@@ -13,9 +20,36 @@ export function interpretar(func: xdr.HostFunction): Operacion | null {
     const contrato = Address.fromScAddress(llamada.contractAddress).toString();
     const nombre = llamada.functionName.toString();
     if (contrato !== STELLAR.contratoAhorro) return null;
+    const args = llamada.args.map((a) => scValToNative(a));
+    if (nombre === "deposit_split") {
+      const [trabajador, cobro, porcentaje, extra] = args;
+      if (
+        args.length !== 4 ||
+        typeof trabajador !== "string" ||
+        typeof cobro !== "bigint" ||
+        typeof porcentaje !== "number" ||
+        typeof extra !== "bigint" ||
+        cobro <= BigInt(0) ||
+        extra < BigInt(0) ||
+        !Number.isInteger(porcentaje) ||
+        porcentaje < 1 ||
+        porcentaje > 100
+      ) {
+        return null;
+      }
+      // Misma fórmula del contrato: cobro * porcentaje / 100 + extra.
+      return {
+        tipo: "aporte",
+        trabajador,
+        stroops: (cobro * BigInt(porcentaje)) / BigInt(100) + extra,
+        cobroStroops: cobro,
+      };
+    }
     if (nombre !== "aportar" && nombre !== "retirar") return null;
-    const [trabajador, monto] = llamada.args.map((a) => scValToNative(a));
-    if (typeof trabajador !== "string" || typeof monto !== "bigint") return null;
+    const [trabajador, monto] = args;
+    if (args.length !== 2 || typeof trabajador !== "string" || typeof monto !== "bigint") {
+      return null;
+    }
     return {
       tipo: nombre === "aportar" ? "aporte" : "retiro",
       trabajador,
