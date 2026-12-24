@@ -70,6 +70,7 @@ model User {
   transactions Transaction[]
   auditsActor  AuditLog[]    @relation("AuditActor")
   auditsTarget AuditLog[]    @relation("AuditTarget")
+  escudos      Escudo[]
 
   @@index([createdAt])
   @@index([accountStatus])
@@ -174,6 +175,27 @@ model AuditLog {
   @@index([actorId])
   @@index([action])
   @@map("audit_logs")
+}
+
+/// Escudo de la racha semanal (funcionalidad 4): protege una semana sin romper la racha.
+/// `semanaProtegida` queda NULL hasta que se usa; null no choca con el índice único.
+model Escudo {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  /// "constancia" (cada 4 semanas cumplidas seguidas) o "educacion" (una lección).
+  origen          String
+  /// Clave de qué lo otorgó, única por usuario: p. ej. "hito-2" o "leccion-fondo-emergencia".
+  referencia      String
+  /// Número de semana (hora de Lima) que protege; NULL mientras no se haya usado.
+  semanaProtegida Int?     @map("semana_protegida")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, referencia])
+  @@unique([userId, semanaProtegida])
+  @@index([userId])
+  @@map("escudos")
 }
 
 /// Tabla de la época de Clerk. No se usa ni se borra.

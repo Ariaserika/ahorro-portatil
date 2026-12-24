@@ -4,8 +4,9 @@ import { GraficoLinea } from "@/components/graficos";
 import { InvitacionOficio } from "@/components/oficio";
 import { Aviso, CabeceraPagina, EstadoVacio, Icono, estadoTx, fechaLima, tarjeta, titulo } from "@/components/ui";
 import { soles } from "@/lib/ahorro";
-import { resumenUsuario } from "@/lib/datos/usuario";
+import { rachaYEscudos, resumenUsuario } from "@/lib/datos/usuario";
 import { exigirUsuario } from "@/lib/sesion";
+import { RachaSemanal } from "./racha";
 import { ResumenVivo } from "./resumen-vivo";
 
 // Depende de la sesión: siempre se resuelve en el servidor, no puede ser una navegación instantánea.
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "Inicio" };
 
 export default async function Page() {
   const u = await exigirUsuario();
-  const r = await resumenUsuario();
+  const [r, racha] = await Promise.all([resumenUsuario(), rachaYEscudos()]);
   const primerNombre = u.fullName.split(" ")[0];
 
   return (
@@ -33,6 +34,16 @@ export default async function Page() {
         semanasHistorial={r.semanasHistorial}
       />
       <Aviso>Red de pruebas (testnet): no hay dinero real. En esta demostración, 1 XLM equivale a S/ 1.</Aviso>
+
+      <RachaSemanal
+        racha={racha.racha}
+        aportesEstaSemana={racha.aportesEstaSemana}
+        cumplidaEstaSemana={racha.cumplidaEstaSemana}
+        anteriorProtegible={racha.anteriorProtegible}
+        semanaActual={racha.semanaActual}
+        escudosDisponibles={racha.escudosDisponibles}
+        leccionesCompletadas={racha.leccionesCompletadas}
+      />
 
       <div className="grid gap-4 lg:grid-cols-5">
         <section className={`${tarjeta} lg:col-span-3`}>

@@ -88,6 +88,8 @@ export type Constancia = Record<Exclude<Ritmo, "aportes">, Racha> & { aportes: n
 const diaLima = (f: Date) => Math.floor((f.getTime() - 5 * 3600_000) / 86_400_000);
 /** Las semanas empiezan en lunes; el día 0 (1 ene 1970) fue jueves. */
 export const semanaLima = (f: Date) => Math.floor((diaLima(f) + 3) / 7);
+/** Domingo (00:00 hora de Lima) con el que cierra una semana de `semanaLima`. */
+export const finDeSemanaLima = (semana: number) => new Date((semana * 7 + 3) * 86_400_000 + 5 * 3600_000);
 const mesLima = (f: Date) => {
   const l = new Date(f.getTime() - 5 * 3600_000);
   return l.getUTCFullYear() * 12 + l.getUTCMonth();
@@ -111,6 +113,58 @@ export const calcularConstancia = (aportes: Date[], hoy: Date): Constancia => ({
 });
 
 export const cuentaDe = (c: Constancia, ritmo: Ritmo): number => (ritmo === "aportes" ? c.aportes : c[ritmo].n);
+
+/** Aportes confirmados por semana para cumplirla (funcionalidad 4: racha semanal inteligente). */
+export const APORTES_POR_SEMANA = 3;
+/** Semanas cumplidas seguidas que ganan un escudo por constancia. */
+export const SEMANAS_POR_ESCUDO = 4;
+/** Escudos sin usar que se pueden guardar a la vez. */
+export const MAX_ESCUDOS = 2;
+
+export type EstadoRacha = {
+  /** Semanas cumplidas o protegidas, seguidas hasta hoy. */
+  racha: number;
+  /** Número de semana (hora de Lima) en curso. */
+  semanaActual: number;
+  /** Aportes confirmados en la semana en curso. */
+  aportesEstaSemana: number;
+  /** La semana en curso ya llegó a los 3 aportes. */
+  cumplidaEstaSemana: boolean;
+  /** La semana inmediatamente anterior no llegó a 3 aportes y todavía no tiene escudo: se puede proteger. */
+  anteriorProtegible: boolean;
+};
+
+/**
+ * Racha semanal: cuenta semanas seguidas con 3+ aportes confirmados o con escudo, terminando hoy.
+ * La semana en curso no rompe la racha mientras no termine (se evalúa aparte, no al hacer el conteo).
+ */
+export function calcularRachaSemanal(aportes: Date[], semanasProtegidas: number[], hoy: Date): EstadoRacha {
+  const semanaActual = semanaLima(hoy);
+  const protegidas = new Set(semanasProtegidas);
+  const conteos = new Map<number, number>();
+  for (const f of aportes) {
+    const s = semanaLima(f);
+    conteos.set(s, (conteos.get(s) ?? 0) + 1);
+  }
+  const cumple = (s: number) => (conteos.get(s) ?? 0) >= APORTES_POR_SEMANA;
+
+  const aportesEstaSemana = conteos.get(semanaActual) ?? 0;
+  const cumplidaEstaSemana = aportesEstaSemana >= APORTES_POR_SEMANA;
+
+  let racha = 0;
+  let s = semanaActual;
+  if (cumplidaEstaSemana) racha++;
+  s--;
+  while (cumple(s) || protegidas.has(s)) {
+    racha++;
+    s--;
+  }
+
+  const anterior = semanaActual - 1;
+  const anteriorProtegible = !cumple(anterior) && !protegidas.has(anterior);
+
+  return { racha, semanaActual, aportesEstaSemana, cumplidaEstaSemana, anteriorProtegible };
+}
 
 const UNIDADES: Record<Ritmo, [string, string]> = {
   dias: ["día", "días"],
