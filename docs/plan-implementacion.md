@@ -166,9 +166,16 @@ La firma del PRD, `deposit_split(amount, percentage)`, se amplía: `trabajador` 
 
 1. [ ] Pasan `cargo test`, `pnpm test`, `pnpm lint` y `pnpm build`.
 2. [ ] Quienes tengan saldo de prueba lo retiran del contrato actual. Los saldos no se trasladan al nuevo.
-3. [ ] Desplegar el contrato en testnet.
+3. [ ] Desplegar el contrato en testnet:
+   - [ ] Compilar el wasm optimizado con `stellar contract build` (no basta con `cargo test`).
+   - [ ] Desplegar con la cuenta de despliegue, pasando al constructor `token` (XLM nativo) y `pool` (el pool de Blend en testnet). Confirmar y anotar ambas direcciones antes de ejecutar.
+   - [ ] Anotar la dirección del contrato nuevo y el hash de la transacción de despliegue (se necesitan para el paso 8).
+   - [ ] Comprobar con una lectura (`saldo`, `saldos`) que el contrato responde y que su especificación incluye las funciones nuevas (`deposit_split`, etc.).
+   - [ ] Ajustar los tipos de `src/lib/cadena.ts` si la firma desplegada difiere de lo escrito a mano.
 4. [ ] Aplicar la migración con `pnpm db:migrar`.
 5. [ ] Cambiar `contratoAhorro` en `src/lib/stellar.ts` y desplegar la web.
+   - Hacer los pasos 3 a 5 seguidos: mientras la web apunte al contrato anterior, "Registrar cobro" y los retiros nuevos fallan.
+   - Cada aporte renueva el TTL del contrato (`guardar`); si pasan semanas sin uso en testnet, extenderlo antes de la demostración.
 6. [ ] Probar en el navegador con passkey: registro, aporte, retiro de Emergencia, solicitud, cancelación y comodín.
 7. [ ] Crear una solicitud a más tardar el 27 de diciembre y completarla 24 horas después.
 8. [ ] Actualizar el README y el PRD con las funciones, la dirección y los hashes nuevos.

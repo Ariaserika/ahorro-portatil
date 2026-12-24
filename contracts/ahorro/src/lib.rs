@@ -40,6 +40,7 @@ pub enum Error {
     MontoInvalido = 1,
     SaldoInsuficiente = 2,
     DepositoMuyPequeno = 3,
+    PorcentajeInvalido = 4,
 }
 
 #[contractevent]
@@ -68,11 +69,41 @@ impl Ahorro {
         env.storage().instance().set(&Clave::Pool, &pool);
     }
 
+    /// Monto fijo: deposita exactamente `monto`.
     pub fn aportar(env: Env, trabajador: Address, monto: i128) -> Result<i128, Error> {
         trabajador.require_auth();
+        Self::depositar(&env, trabajador, monto)
+    }
+
+    /// Disparador por flujo: de un cobro de `amount` deposita `percentage`% más
+    /// `extra` (por ejemplo el redondeo), todo con una sola firma.
+    pub fn deposit_split(
+        env: Env,
+        trabajador: Address,
+        amount: i128,
+        percentage: u32,
+        extra: i128,
+    ) -> Result<i128, Error> {
+        trabajador.require_auth();
+        if amount <= 0 || extra < 0 {
+            return Err(Error::MontoInvalido);
+        }
+        if percentage == 0 || percentage > 100 {
+            return Err(Error::PorcentajeInvalido);
+        }
+        let porcentaje = amount
+            .checked_mul(percentage as i128)
+            .ok_or(Error::MontoInvalido)?
+            / 100;
+        let monto = porcentaje.checked_add(extra).ok_or(Error::MontoInvalido)?;
+        Self::depositar(&env, trabajador, monto)
+    }
+
+    fn depositar(env: &Env, trabajador: Address, monto: i128) -> Result<i128, Error> {
         if monto <= 0 {
             return Err(Error::MontoInvalido);
         }
+        let env = env.clone();
         let (token, pool) = Self::config(&env);
         let contrato = env.current_contract_address();
         let (_, antes) = Self::posicion(&env, &pool, &token);

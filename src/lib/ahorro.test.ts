@@ -3,6 +3,8 @@ import { test } from "node:test";
 import {
   aCentimos,
   calcularAporte,
+  calcularCobro,
+  calcularRedondeo,
   proyectar,
   netoAportado,
   type Movimiento,
@@ -39,4 +41,24 @@ test("proyecta con y sin rendimiento", () => {
   assert.equal(proyectar(1000, 100, 0, 1), 2200);
   assert.equal(proyectar(100000, 0, 0.05, 1), 105000);
   assert.ok(proyectar(0, 10000, 0.05, 10) > 10000 * 120);
+});
+
+test("el redondeo completa el siguiente múltiplo de S/ 10", () => {
+  assert.equal(calcularRedondeo(4700), 300);
+  assert.equal(calcularRedondeo(5000), 0);
+  assert.equal(calcularRedondeo(100), 900);
+  assert.equal(calcularRedondeo(0), 0);
+});
+
+test("un cobro de S/ 47 al 10 % con redondeo aporta S/ 7.70", () => {
+  const r = calcularCobro(4700, { porcentaje: 10, redondeo: true, diaBueno: false });
+  assert.deepEqual(r, { porcentaje: 10, base: 470, extra: 300, total: 770 });
+});
+
+test("Día bueno duplica el porcentaje", () => {
+  const r = calcularCobro(4700, { porcentaje: 15, redondeo: false, diaBueno: true });
+  assert.equal(r.porcentaje, 30);
+  assert.equal(r.total, 1410);
+  const tope = calcularCobro(4700, { porcentaje: 60, redondeo: false, diaBueno: true });
+  assert.equal(tope.total, 0);
 });

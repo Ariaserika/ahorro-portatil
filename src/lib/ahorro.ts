@@ -23,6 +23,30 @@ export function calcularAporte(cobro: number, porcentaje: number): number {
   return Math.round((cobro * porcentaje) / 100);
 }
 
+export const MULTIPLO_REDONDEO = 1000; // S/ 10, en céntimos
+export const MINIMO_MONTO_FIJO = 100; // S/ 1, en céntimos
+
+/** Lo que falta para el siguiente múltiplo de S/ 10 (0 si ya es múltiplo). */
+export function calcularRedondeo(cobro: number): number {
+  if (!(cobro > 0)) return 0;
+  return (MULTIPLO_REDONDEO - (cobro % MULTIPLO_REDONDEO)) % MULTIPLO_REDONDEO;
+}
+
+export type OpcionesCobro = { porcentaje: number; redondeo: boolean; diaBueno: boolean };
+
+/**
+ * Parámetros de `deposit_split` para un cobro. "Día bueno" duplica el porcentaje;
+ * el redondeo se suma aparte. `total` es lo que depositará el contrato, con la
+ * misma fórmula: cobro * porcentaje / 100 + extra.
+ */
+export function calcularCobro(cobro: number, o: OpcionesCobro) {
+  const porcentaje = o.diaBueno ? o.porcentaje * 2 : o.porcentaje;
+  const valido = cobro > 0 && porcentaje >= 1 && porcentaje <= 100;
+  const extra = valido && o.redondeo ? calcularRedondeo(cobro) : 0;
+  const base = valido ? calcularAporte(cobro, porcentaje) : 0;
+  return { porcentaje, base, extra, total: base + extra };
+}
+
 /** Aportes menos retiros: lo que el trabajador puso, sin rendimiento. */
 export function netoAportado(movimientos: Movimiento[]): number {
   return movimientos.reduce(
