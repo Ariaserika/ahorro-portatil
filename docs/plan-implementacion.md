@@ -1,6 +1,6 @@
 # Plan de implementación por funcionalidades
 
-23 dic 2026 · Entrega: 29 dic 2026 · Estado: propuesta, sin implementar
+23 dic 2026 · Entrega: 29 dic 2026 · Estado: contrato, servidor, base común e interfaz implementados y desplegados en testnet; pendiente la prueba con passkey y la solicitud real de retiro
 
 Cubre las tres funcionalidades clave del [PRD](./PRD%20Ahorro%20Portátil%20-%20Ahorro%20y%20Pensión%20Portátil%20para%20Trabajadores%20Informales.md): disparadores por flujo, Doble Bolsillo y bóveda de micro-ahorro.
 
@@ -42,27 +42,27 @@ Si el cobro ya es múltiplo de S/ 10, el redondeo suma S/ 0.
 
 ### Contrato
 
-- [ ] `deposit_split(trabajador, amount, percentage, extra) → saldo`
+- [x] `deposit_split(trabajador, amount, percentage, extra) → saldo`
   - Exige la firma del trabajador.
   - Deposita `amount * percentage / 100 + extra`.
   - Rechaza `amount <= 0`, `extra < 0` y porcentajes fuera de 1 a 100.
-- [ ] Mantener `aportar(trabajador, monto)` para el monto fijo.
-- [ ] Llevar la lógica de depósito a una función interna que usen ambas.
+- [x] Mantener `aportar(trabajador, monto)` para el monto fijo.
+- [x] Llevar la lógica de depósito a una función interna que usen ambas.
 
 La firma del PRD, `deposit_split(amount, percentage)`, se amplía: `trabajador` es necesario para autorizar el depósito, y `extra` permite incluir el redondeo en la misma transacción.
 
 ### Servidor
 
-- [ ] `src/lib/operaciones.ts`: aceptar `deposit_split` y calcular el aporte con la misma fórmula del contrato.
-- [ ] `src/app/enviar.ts`: tomar el cobro de los argumentos firmados, no del valor que envía el navegador.
+- [x] `src/lib/operaciones.ts`: aceptar `deposit_split` y calcular el aporte con la misma fórmula del contrato.
+- [x] `src/app/enviar.ts`: tomar el cobro de los argumentos firmados, no del valor que envía el navegador.
 
 ### Interfaz (`src/app/(app)/savings/ahorro.tsx`)
 
-- [ ] Renombrar el formulario a "Registrar cobro".
-- [ ] Porcentajes 5, 10 y 15 (se quita 20).
-- [ ] Opciones de redondeo y "Día bueno".
-- [ ] Mostrar el total antes de firmar y su reparto entre bolsillos.
-- [ ] `src/lib/ahorro.ts`: función de redondeo con pruebas.
+- [x] Renombrar el formulario a "Registrar cobro".
+- [x] Porcentajes 5, 10 y 15 (se quita 20).
+- [x] Opciones de redondeo y "Día bueno".
+- [x] Mostrar el total antes de firmar y su reparto entre bolsillos.
+- [x] `src/lib/ahorro.ts`: función de redondeo con pruebas.
 
 ### Criterios de aceptación
 
@@ -85,10 +85,10 @@ La firma del PRD, `deposit_split(amount, percentage)`, se amplía: `trabajador` 
 
 ### Contrato
 
-- [ ] Guardar participaciones separadas para Emergencia y Futuro.
-- [ ] Guardar la solicitud (monto y fecha de disponibilidad) y la fecha del último comodín en almacenamiento persistente.
-- [ ] Quitar `retirar`, que permitiría saltarse la espera.
-- [ ] Agregar estas funciones:
+- [x] Guardar participaciones separadas para Emergencia y Futuro.
+- [x] Guardar la solicitud (monto y fecha de disponibilidad) y la fecha del último comodín en almacenamiento persistente.
+- [x] Quitar `retirar`, que permitiría saltarse la espera.
+- [x] Agregar estas funciones:
 
 | Función | Comportamiento |
 | --- | --- |
@@ -99,23 +99,23 @@ La firma del PRD, `deposit_split(amount, percentage)`, se amplía: `trabajador` 
 | `retiro_urgente(trabajador, monto)` | Paga desde Futuro sin espera, si el comodín está disponible |
 | `saldos(trabajador)` | Lectura: ambos bolsillos, solicitud y próxima fecha del comodín |
 
-- [ ] `saldo(trabajador)` sigue devolviendo el total.
-- [ ] Errores nuevos: porcentaje inválido, solicitud existente, sin solicitud, espera en curso, monto distinto y comodín no disponible.
-- [ ] Eventos para solicitud, cancelación y retiro, con el bolsillo de origen.
+- [x] `saldo(trabajador)` sigue devolviendo el total.
+- [x] Errores nuevos: porcentaje inválido, solicitud existente, sin solicitud, espera en curso, monto distinto y comodín no disponible.
+- [x] Eventos para solicitud, cancelación y retiro, con el bolsillo de origen.
 
 ### Servidor
 
-- [ ] `operaciones.ts`: aceptar las cinco funciones que cambian el estado y dejar de aceptar `retirar`.
-- [ ] `enviar.ts`: anotar como retiro solo lo que mueve dinero. Solicitar y cancelar se envían, pero no se guardan como movimientos.
+- [x] `operaciones.ts`: aceptar las cinco funciones que cambian el estado y dejar de aceptar `retirar`.
+- [x] `enviar.ts`: anotar como retiro solo lo que mueve dinero. Solicitar y cancelar se envían, pero no se guardan como movimientos.
 
 ### Interfaz
 
-- [ ] Una tarjeta por bolsillo con su saldo.
-- [ ] Emergencia: monto y retiro inmediato.
-- [ ] Futuro: solicitar, cuenta regresiva, cancelar y completar.
-- [ ] Comodín: disponibilidad, próxima fecha y confirmación que avise que no se recupera hasta dentro de 180 días.
-- [ ] Explicar la espera de 24 horas antes del primer aporte.
-- [ ] Corregir los textos que prometen retiro libre e inmediato de todo el saldo.
+- [x] Una tarjeta por bolsillo con su saldo.
+- [x] Emergencia: monto y retiro inmediato.
+- [x] Futuro: solicitar, cuenta regresiva, cancelar y completar.
+- [x] Comodín: disponibilidad, próxima fecha y confirmación que avise que no se recupera hasta dentro de 180 días.
+- [x] Explicar la espera de 24 horas antes del primer aporte.
+- [x] Corregir los textos que prometen retiro libre e inmediato de todo el saldo.
 
 ### Criterios de aceptación
 
@@ -139,14 +139,14 @@ La firma del PRD, `deposit_split(amount, percentage)`, se amplía: `trabajador` 
 
 ### Contrato
 
-- [ ] Conservar la posición única en Blend y el reparto por participaciones.
-- [ ] Comprobar que ambos bolsillos rinden en la misma proporción.
+- [x] Conservar la posición única en Blend y el reparto por participaciones.
+- [x] Comprobar que ambos bolsillos rinden en la misma proporción.
 
 ### Interfaz
 
-- [ ] Validar el mínimo de S/ 1 en monto fijo y agregar S/ 1 a los montos rápidos.
-- [ ] Mostrar en el dashboard el saldo por bolsillo y el rendimiento total.
-- [ ] Conservar la actualización automática cada 15 segundos.
+- [x] Validar el mínimo de S/ 1 en monto fijo y agregar S/ 1 a los montos rápidos.
+- [x] Mostrar en el dashboard el saldo por bolsillo y el rendimiento total.
+- [x] Conservar la actualización automática cada 15 segundos.
 
 ### Criterios de aceptación
 
@@ -158,22 +158,22 @@ La firma del PRD, `deposit_split(amount, percentage)`, se amplía: `trabajador` 
 
 ## Base común
 
-- [ ] **Migración:** agregar a `movimientos` las columnas opcionales `bolsillo` y `contrato`. No se borra ni renombra nada.
-- [ ] **Totales:** filtrar aportes y retiros por el contrato vigente en `src/lib/datos/usuario.ts` y `src/lib/datos/admin.ts`. Si no, los movimientos del contrato anterior falsearían el rendimiento.
-- [ ] **Lectura:** adaptar `src/lib/cadena.ts` y `src/lib/use-saldo.ts` a `saldos`.
+- [x] **Migración:** agregar a `movimientos` las columnas opcionales `bolsillo` y `contrato`. No se borra ni renombra nada.
+- [x] **Totales:** filtrar aportes y retiros por el contrato vigente en `src/lib/datos/usuario.ts` y `src/lib/datos/admin.ts`. Si no, los movimientos del contrato anterior falsearían el rendimiento.
+- [x] **Lectura:** adaptar `src/lib/cadena.ts` y `src/lib/use-saldo.ts` a `saldos`.
 
 ## Despliegue y verificación
 
-1. [ ] Pasan `cargo test`, `pnpm test`, `pnpm lint` y `pnpm build`.
+1. [x] Pasan `cargo test`, `pnpm test`, `pnpm lint` y `pnpm build`.
 2. [ ] Quienes tengan saldo de prueba lo retiran del contrato actual. Los saldos no se trasladan al nuevo.
-3. [ ] Desplegar el contrato en testnet:
-   - [ ] Compilar el wasm optimizado con `stellar contract build` (no basta con `cargo test`).
-   - [ ] Desplegar con la cuenta de despliegue, pasando al constructor `token` (XLM nativo) y `pool` (el pool de Blend en testnet). Confirmar y anotar ambas direcciones antes de ejecutar.
-   - [ ] Anotar la dirección del contrato nuevo y el hash de la transacción de despliegue (se necesitan para el paso 8).
-   - [ ] Comprobar con una lectura (`saldo`, `saldos`) que el contrato responde y que su especificación incluye las funciones nuevas (`deposit_split`, etc.).
-   - [ ] Ajustar los tipos de `src/lib/cadena.ts` si la firma desplegada difiere de lo escrito a mano.
-4. [ ] Aplicar la migración con `pnpm db:migrar`.
-5. [ ] Cambiar `contratoAhorro` en `src/lib/stellar.ts` y desplegar la web.
+3. [x] Desplegar el contrato en testnet:
+   - [x] Compilar el wasm optimizado con `stellar contract build` (no basta con `cargo test`).
+   - [x] Desplegar con la cuenta de despliegue, pasando al constructor `token` (XLM nativo) y `pool` (el pool de Blend en testnet). Confirmar y anotar ambas direcciones antes de ejecutar.
+   - [x] Anotar la dirección del contrato nuevo y el hash de la transacción de despliegue (se necesitan para el paso 8).
+   - [x] Comprobar con una lectura (`saldo`, `saldos`) que el contrato responde y que su especificación incluye las funciones nuevas (`deposit_split`, etc.).
+   - [x] Ajustar los tipos de `src/lib/cadena.ts` si la firma desplegada difiere de lo escrito a mano.
+4. [x] Aplicar la migración con `pnpm db:migrar`.
+5. [x] Cambiar `contratoAhorro` en `src/lib/stellar.ts` y desplegar la web.
    - Hacer los pasos 3 a 5 seguidos: mientras la web apunte al contrato anterior, "Registrar cobro" y los retiros nuevos fallan.
    - Cada aporte renueva el TTL del contrato (`guardar`); si pasan semanas sin uso en testnet, extenderlo antes de la demostración.
 6. [ ] Probar en el navegador con passkey: registro, aporte, retiro de Emergencia, solicitud, cancelación y comodín.

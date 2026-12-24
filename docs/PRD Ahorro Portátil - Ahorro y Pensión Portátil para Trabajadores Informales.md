@@ -44,7 +44,7 @@ Qolqe es una billetera de ahorro y pensión portátil para trabajadores informal
 
 - **Problema que resuelve:** un trabajador informal no tiene sueldo fijo, así que un débito automático mensual (como el de un banco tradicional) falla cuando no hay saldo ese día.
 - **Para el usuario:** cada vez que cobra (un viaje, una venta, un delivery), la app le ofrece separar un porcentaje (5%, 10% o 15%) o un monto fijo de ese cobro. También puede redondear hacia arriba (si cobra S/ 47, ahorra S/ 3 extra) o tocar el botón rápido "Día bueno" en una jornada de buenos ingresos para aportar más de lo habitual.
-- **Técnicamente:** la función `deposit_split(amount, percentage)` del contrato Soroban calcula el monto a reservar en el momento del depósito. En el MVP se simula con el botón "registrar cobro" dentro de la app; a futuro se conecta por webhook a las apps de gig-work donde el trabajador ya recibe sus pagos.
+- **Técnicamente:** la función `deposit_split(trabajador, amount, percentage, extra)` del contrato Soroban calcula el monto a reservar en el momento del depósito (`amount × percentage / 100 + extra`, donde `extra` es el redondeo) y exige la firma del trabajador. Está desplegada en testnet en `CAS5PMKGT74ILQWZR4744URSCVP3KTTLTTX4EWEIPHIKCYQNNOOMHEDE`. En el MVP se simula con el botón "registrar cobro" dentro de la app; a futuro se conecta por webhook a las apps de gig-work donde el trabajador ya recibe sus pagos.
 
 ### 2. Doble Bolsillo con fricción inteligente
 
