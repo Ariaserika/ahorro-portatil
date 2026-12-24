@@ -58,6 +58,25 @@ export function ResumenVivo(p: {
         <Kpi icono="north_east" etiqueta="Total retirado" valor={soles(p.retirado)} nota="Retiros confirmados" />
       </div>
 
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Kpi
+          icono="emergency"
+          etiqueta="Emergencia"
+          valor={saldos ? solesFino(aCent(saldos.emergencia)) : fallo ? "—" : "…"}
+          nota="Retiro inmediato (30% de cada aporte)"
+        />
+        <Kpi
+          icono="lock_clock"
+          etiqueta="Futuro"
+          valor={saldos ? solesFino(aCent(saldos.futuro)) : fallo ? "—" : "…"}
+          nota={
+            saldos && saldos.solicitudMonto > BigInt(0)
+              ? `Retiro de ${soles(aCent(saldos.solicitudMonto))} en espera`
+              : "Retiro con 24 horas de espera (70% de cada aporte)"
+          }
+        />
+      </div>
+
       <section className={tarjeta}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className={titulo}>Mi meta de ahorro</h2>
