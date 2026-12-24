@@ -124,10 +124,15 @@ Código: [`contracts/ahorro/src/lib.rs`](contracts/ahorro/src/lib.rs). Se inicia
 
 | Función | Qué hace |
 | --- | --- |
-| `aportar(trabajador, monto) → saldo` | Mueve el token del trabajador al contrato y lo deposita en Blend. Registra las participaciones recibidas |
-| `retirar(trabajador, monto) → saldo` | Retira de Blend directo a la cuenta del trabajador |
-| `saldo(trabajador)` | Lectura pública. Participaciones × valor actual de cada una, o sea **con rendimiento** |
-| `participaciones(trabajador)` | Lectura pública. Participaciones (b-tokens) del trabajador |
+| `aportar(trabajador, monto) → saldo` | Monto fijo: mueve el token del trabajador al contrato y lo deposita en Blend. Reparte 30 % a Emergencia y 70 % a Futuro |
+| `deposit_split(trabajador, amount, percentage, extra) → saldo` | Disparador por flujo: deposita `amount × percentage / 100 + extra` con una sola firma |
+| `retirar_emergencia(trabajador, monto) → saldo` | Retiro inmediato desde Emergencia |
+| `solicitar_retiro(trabajador, monto)` | Inicia la espera de 24 horas para retirar del Futuro (una solicitud a la vez) |
+| `cancelar_retiro(trabajador)` | Anula la solicitud; el dinero sigue en Futuro |
+| `completar_retiro(trabajador, monto) → saldo` | Paga la solicitud pasadas las 24 horas, con la firma del dueño |
+| `retiro_urgente(trabajador, monto) → saldo` | Comodín: paga desde Futuro sin espera, una vez cada 180 días |
+| `saldos(trabajador)` | Lectura pública: ambos bolsillos, la solicitud y la próxima fecha del comodín, **con rendimiento** |
+| `saldo(trabajador)` | Lectura pública: total de ambos bolsillos |
 
 **Contabilidad.** El contrato tiene una sola posición en el pool. Cada trabajador es dueño de *participaciones* (b-tokens de Blend). Su saldo es `participaciones × b_rate / 10¹²`, y `b_rate` solo sube con el interés, así que el rendimiento se reparte sin recorrer cuentas.
 
@@ -218,15 +223,18 @@ Abre http://localhost:3000 (usa `localhost`, no una IP: las passkeys están atad
 
 ## Despliegue en testnet
 
-Contrato (20 dic 2026): [`CC2DLAQV2JYH44TC2M6GHVPWK6JHLKTEREW2ND3UEKOO6D67UXB6IWGZ`](https://lab.stellar.org/r/testnet/contract/CC2DLAQV2JYH44TC2M6GHVPWK6JHLKTEREW2ND3UEKOO6D67UXB6IWGZ)
+Contrato con doble bolsillo (23 dic 2026): [`CAS5PMKGT74ILQWZR4744URSCVP3KTTLTTX4EWEIPHIKCYQNNOOMHEDE`](https://lab.stellar.org/r/testnet/contract/CAS5PMKGT74ILQWZR4744URSCVP3KTTLTTX4EWEIPHIKCYQNNOOMHEDE)
+
+El contrato anterior (20 dic 2026, `CC2DLAQV2JYH44TC2M6GHVPWK6JHLKTEREW2ND3UEKOO6D67UXB6IWGZ`) ya no lo usa la app; los saldos no se trasladaron. Las dos últimas filas de la tabla corresponden a ese contrato.
 
 | Elemento | Valor |
 | --- | --- |
 | Token | XLM de testnet, `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` |
 | Pool de Blend (`TestnetV2`) | `CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF` |
-| Despliegue | [`7c845e8a…`](https://stellar.expert/explorer/testnet/tx/7c845e8a72cec3ed286ff007c669fdb2030cd38203a2b417bc7be3a269314b20) |
-| Aporte de 5 XLM al pool | [`c566950a…`](https://stellar.expert/explorer/testnet/tx/c566950a3961f09e686433175d5b0bdd640f8cd1d4c510e099e142c12ba2d948) |
-| Retiro de 2 XLM | [`7634c7cb…`](https://stellar.expert/explorer/testnet/tx/7634c7cbbb5c6cfeecb4cba32828893762fffa8577ae11ac8feeae570b9458ea) |
+| Despliegue (wasm `fec4ff55…9f89`) | [`d7581200…`](https://stellar.expert/explorer/testnet/tx/d7581200aa30d7c4e73cdbc61d40d31c1f6580e493edb079a1be37c110618e65) |
+| Despliegue del contrato anterior | [`7c845e8a…`](https://stellar.expert/explorer/testnet/tx/7c845e8a72cec3ed286ff007c669fdb2030cd38203a2b417bc7be3a269314b20) |
+| Aporte de 5 XLM al pool (contrato anterior) | [`c566950a…`](https://stellar.expert/explorer/testnet/tx/c566950a3961f09e686433175d5b0bdd640f8cd1d4c510e099e142c12ba2d948) |
+| Retiro de 2 XLM (contrato anterior) | [`7634c7cb…`](https://stellar.expert/explorer/testnet/tx/7634c7cbbb5c6cfeecb4cba32828893762fffa8577ae11ac8feeae570b9458ea) |
 
 En la prueba en vivo, el saldo pasó de 30.000128 a 30.000176 XLM en 20 segundos sin ninguna acción: es el rendimiento de Blend.
 
