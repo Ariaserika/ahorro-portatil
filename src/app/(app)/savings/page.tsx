@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CabeceraPagina, estadoTx, fechaLima, tarjeta, titulo, urlTx } from "@/components/ui";
-import { soles } from "@/lib/ahorro";
-import { movimientosUsuario, resumenUsuario } from "@/lib/datos/usuario";
+import { aCentimos, soles } from "@/lib/ahorro";
+import { movimientosUsuario, constanciaUsuario, resumenUsuario } from "@/lib/datos/usuario";
 import { exigirUsuario } from "@/lib/sesion";
 import { Ahorro } from "./ahorro";
 
@@ -11,17 +11,21 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "Mi ahorro" };
 
-export default async function Page() {
+export default async function Page({ searchParams }: PageProps<"/savings">) {
   const u = await exigirUsuario();
-  const [r, ops] = await Promise.all([
+  // Aporte rápido desde Inicio: solo rellena el formulario; el depósito se confirma y firma aquí.
+  const { monto } = await searchParams;
+  const montoInicial = typeof monto === "string" && aCentimos(monto) !== null ? monto : "";
+  const [r, ops, constancia] = await Promise.all([
     resumenUsuario(),
     movimientosUsuario({ pagina: 1 }),
+    constanciaUsuario(),
   ]);
 
   return (
     <>
       <CabeceraPagina titulo="Mi ahorro" descripcion="Aporta, retira y mira cómo crece. Cada operación la firmas tú con tu passkey." />
-      <Ahorro cuenta={u.stellarAddress} aportado={r.aportado} retirado={r.retirado} />
+      <Ahorro cuenta={u.stellarAddress} aportado={r.aportado} retirado={r.retirado} meta={u.savingsGoal} constancia={constancia} montoInicial={montoInicial} key={montoInicial} />
 
       <section className={tarjeta}>
         <div className="flex items-center justify-between gap-2">

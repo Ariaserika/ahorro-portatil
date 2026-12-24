@@ -7,7 +7,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test src/lib/ahorro.test.ts src/lib/webauthn.test.ts",
+    "test": "node --test src/lib/ahorro.test.ts src/lib/qoli.test.ts src/lib/webauthn.test.ts",
     "postinstall": "prisma generate",
     "db:generar": "prisma generate",
     "db:migrar": "prisma migrate deploy",

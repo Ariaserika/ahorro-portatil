@@ -41,7 +41,8 @@ export function FormularioRegistro() {
       const r = await registrarCuenta({ ...datos, ...cuenta });
       if (!r.ok) throw new Error(r.error);
       avisar("ok", "¡Cuenta creada!");
-      router.replace(r.destino);
+      // Una cuenta nueva empieza eligiendo su oficio; quien administra va directo a su consola.
+      router.replace(r.destino === "/dashboard" ? "/qoli/oficio" : r.destino);
       router.refresh();
     } catch (err) {
       const texto =

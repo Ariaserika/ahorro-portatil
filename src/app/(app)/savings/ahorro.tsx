@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Celebracion } from "@/components/celebracion";
 import { Confirmar } from "@/components/confirmar";
-import { Kpi, boton, botonSec, campo, etiqueta, tarjeta, titulo } from "@/components/ui";
+import { boton, botonSec, campo, chip, etiqueta, tarjeta, titulo } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import {
   MINIMO_MONTO_FIJO,
@@ -13,18 +14,14 @@ import {
   solesFino,
 } from "@/lib/ahorro";
 import { contratoAhorro, crearKit, type Kit } from "@/lib/cadena";
+import { celebracionesDe, progresoMeta, type Celebracion as Logro, type Constancia } from "@/lib/qoli";
 import { STELLAR, STROOPS_POR_CENTIMO } from "@/lib/stellar";
+import { useQoli } from "@/lib/use-qoli";
 import { useSaldo } from "@/lib/use-saldo";
 import { enviar } from "../../enviar";
 
 const PORCENTAJES = [5, 10, 15];
 const MONTOS = [1, 5, 10, 20, 50];
-const chip = (activo: boolean) =>
-  `rounded-full py-2 cifras text-[13px] font-semibold cursor-pointer transition-colors ${
-    activo
-      ? "bg-pulso-primary-container text-pulso-on-primary-container border border-pulso-primary/50"
-      : "bg-pulso-surface-high text-pulso-on-surface"
-  }`;
 const aStroops = (c: number) => BigInt(c) * STROOPS_POR_CENTIMO;
 const aCent = (s: bigint) => Number(s) / Number(STROOPS_POR_CENTIMO);
 
@@ -39,21 +36,33 @@ type Pendiente =
     }
   | { operacion: "retirar"; centimos: number };
 
-export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }) {
+export function Ahorro(p: {
+  cuenta: string;
+  aportado: number;
+  retirado: number;
+  meta: number | null;
+  constancia: Constancia;
+  montoInicial: string;
+}) {
   const router = useRouter();
   const avisar = useToast();
   const { saldos, fallo, refrescar } = useSaldo(p.cuenta);
   const kitRef = useRef<Kit | null>(null);
 
-  const [modo, setModo] = useState<"cobro" | "monto">("cobro");
+  const [modo, setModo] = useState<"cobro" | "monto">(p.montoInicial ? "monto" : "cobro");
   const [cobro, setCobro] = useState("");
   const [porcentaje, setPorcentaje] = useState(10);
   const [redondeo, setRedondeo] = useState(false);
   const [diaBueno, setDiaBueno] = useState(false);
-  const [monto, setMonto] = useState("");
+  const [monto, setMonto] = useState(p.montoInicial);
   const [retiro, setRetiro] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [pendiente, setPendiente] = useState<Pendiente | null>(null);
+  const [logros, setLogros] = useState<Logro[]>([]);
+
+  // Next conserva el estado de la página al salir: al volver, el aporte rápido debe traer su monto.
+  const { montoInicial } = p;
+  useEffect(() => () => setMonto(montoInicial), [montoInicial]);
 
   const ahorrado = saldos ? aCent(saldos.ahorrado) : 0;
   const cobroC = aCentimos(cobro);
@@ -65,7 +74,10 @@ export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }
   const disponibleC = saldos ? aCent(saldos.disponible) : 0;
   const aporteValido = aporte > 0 && (!saldos || aporte <= disponibleC);
   const retiroValido = retiroC !== null && saldos !== undefined && retiroC <= ahorrado;
+  const { oficio, trajes, poner } = useQoli(p.cuenta, progresoMeta(ahorrado, p.meta));
   const rendimiento = ahorrado - (p.aportado - p.retirado);
+
+  const esRetiro = pendiente?.operacion === "retirar";
 
   async function kitConectado() {
     const kit = (kitRef.current ??= await crearKit());
@@ -134,6 +146,9 @@ export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }
       if (pendiente.operacion !== "retirar") {
         setCobro("");
         setMonto("");
+        const despues = ahorrado + pendiente.centimos;
+        // Sin el saldo previo no se sabe si cambió de etapa ni cuánto tiene: no se celebra a ciegas.
+        if (saldos) setLogros(celebracionesDe({ trajes, antes: ahorrado, despues, meta: p.meta, constancia: p.constancia, regla: oficio.constancia }));
       } else setRetiro("");
       setPendiente(null);
       await refrescar();
@@ -170,24 +185,34 @@ export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }
 
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Kpi icono="savings" etiqueta="Saldo ahorrado" valor={saldos ? solesFino(ahorrado) : fallo ? "—" : "…"} nota="Con rendimiento, leído del contrato" />
-        <Kpi icono="trending_up" etiqueta="Rendimiento generado" valor={saldos ? `+${solesFino(Math.max(rendimiento, 0), 6)}` : "…"} nota="Saldo menos lo aportado neto" />
-        <Kpi
-          icono="account_balance_wallet"
-          etiqueta="Disponible para aportar"
-          valor={saldos ? solesFino(disponibleC, 2) : "…"}
-          nota={
-            saldos && saldos.disponible < BigInt(1_000_000) ? (
-              <button className="cursor-pointer font-semibold text-pulso-primary underline" onClick={fondear} disabled={ocupado}>
-                Pedir XLM de prueba
-              </button>
-            ) : (
-              "XLM de prueba en tu cuenta"
-            )
-          }
-        />
-      </div>
+      <section aria-label="Tu saldo" className="hero flex flex-col gap-4 rounded-3xl p-5 shadow-lg shadow-pulso-primary-container/20 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="font-label text-[12px] font-semibold opacity-90">Saldo ahorrado</p>
+          <p className="cifras text-[32px] leading-[42px] font-semibold sm:text-[40px] sm:leading-[48px]">
+            {saldos ? solesFino(ahorrado) : fallo ? "—" : "…"}
+          </p>
+          <p className="text-[12px] opacity-90">
+            {fallo ? "No pudimos leer la red; reintentamos solos." : "Con rendimiento, leído del contrato"}
+          </p>
+        </div>
+        <dl className="grid grid-cols-2 gap-2">
+          <div className="rounded-lg border border-white/25 bg-white/15 px-3 py-2">
+            <dt className="font-label text-[12px] font-semibold">Rendimiento</dt>
+            <dd className="cifras text-[15px] font-semibold">{saldos ? `+${solesFino(Math.max(rendimiento, 0), 6)}` : "…"}</dd>
+          </div>
+          <div className="rounded-lg border border-white/25 bg-white/15 px-3 py-2">
+            <dt className="font-label text-[12px] font-semibold">Para aportar</dt>
+            <dd className="cifras text-[15px] font-semibold">{saldos ? solesFino(disponibleC, 2) : "…"}</dd>
+            {saldos && saldos.disponible < BigInt(1_000_000) && (
+              <dd>
+                <button type="button" className="cursor-pointer text-left font-label text-[12px] font-semibold underline" onClick={fondear} disabled={ocupado}>
+                  Pedir XLM de prueba
+                </button>
+              </dd>
+            )}
+          </div>
+        </dl>
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <form onSubmit={pedirAporte} className={tarjeta}>
@@ -218,11 +243,11 @@ export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }
               </div>
               <div className="flex flex-col gap-2">
                 <label className="flex cursor-pointer items-center gap-2 text-[14px] text-pulso-on-surface">
-                  <input type="checkbox" checked={redondeo} onChange={(e) => setRedondeo(e.target.checked)} />
+                  <input type="checkbox" className="h-4 w-4 accent-pulso-primary" checked={redondeo} onChange={(e) => setRedondeo(e.target.checked)} />
                   Redondear al siguiente múltiplo de S/ 10
                 </label>
                 <label className="flex cursor-pointer items-center gap-2 text-[14px] text-pulso-on-surface">
-                  <input type="checkbox" checked={diaBueno} onChange={(e) => setDiaBueno(e.target.checked)} />
+                  <input type="checkbox" className="h-4 w-4 accent-pulso-primary" checked={diaBueno} onChange={(e) => setDiaBueno(e.target.checked)} />
                   Día bueno: separar el doble ({porcentaje * 2}%)
                 </label>
               </div>
@@ -278,18 +303,29 @@ export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }
 
       <Confirmar
         abierto={pendiente !== null}
-        titulo={pendiente?.operacion === "aportar" ? "Confirmar depósito" : "Confirmar retiro"}
-        confirmar={pendiente?.operacion === "aportar" ? "Firmar y depositar" : "Firmar y retirar"}
+        titulo={esRetiro ? "Confirmar retiro" : "Confirmar depósito"}
+        confirmar={esRetiro ? "Firmar y retirar" : "Firmar y depositar"}
         ocupado={ocupado}
         alCancelar={() => setPendiente(null)}
         alConfirmar={ejecutar}
       >
         <p>
-          {pendiente?.operacion === "aportar" ? "Vas a depositar" : "Vas a retirar"}{" "}
+          {esRetiro ? "Vas a retirar" : "Vas a depositar"}{" "}
           <strong className="cifras text-pulso-on-surface">{soles(pendiente?.centimos ?? 0)}</strong>{" "}
-          {pendiente?.operacion === "aportar" ? "a tu ahorro" : "a tu cuenta"}. Te pediremos tu huella o Face ID, y solo lo daremos por hecho cuando la red Stellar lo confirme.
+          {esRetiro ? "a tu cuenta" : "a tu ahorro"}. Te pediremos tu huella o Face ID, y solo lo daremos por hecho cuando la red Stellar lo confirme.
         </p>
       </Confirmar>
+
+      <Celebracion
+        oficio={oficio}
+        datos={pendiente ? null : (logros[0] ?? null)}
+        alCerrar={() => setLogros((l) => l.slice(1))}
+        alEquipar={(d) => {
+          poner(d.traje.id);
+          setLogros([]);
+          router.push("/qoli");
+        }}
+      />
     </>
   );
 }

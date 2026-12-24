@@ -1,21 +1,32 @@
 import { Suspense, type ReactNode } from "react";
+import { InsigniaConstancia, MarcaOficio } from "@/components/oficio";
 import { Shell } from "@/components/shell";
 import { EsqueletoPagina } from "@/components/ui";
+import { constanciaUsuario } from "@/lib/datos/usuario";
 import { exigirUsuario } from "@/lib/sesion";
 import { cerrarSesion } from "../(auth)/acciones";
 
 const ITEMS = [
-  { href: "/dashboard", texto: "Resumen", icono: "space_dashboard" },
-  { href: "/savings", texto: "Mi ahorro", icono: "savings" },
-  { href: "/transactions", texto: "Historial", icono: "receipt_long" },
+  { href: "/dashboard", texto: "Inicio", icono: "home", corto: "Inicio" },
+  { href: "/savings", texto: "Mi ahorro", icono: "savings", corto: "Ahorrar" },
+  { href: "/qoli", texto: "Armario de Qoli", icono: "checkroom", corto: "Qoli" },
+  { href: "/transactions", texto: "Historial", icono: "receipt_long", corto: "Historial" },
   { href: "/projection", texto: "Proyección", icono: "trending_up" },
-  { href: "/profile", texto: "Perfil", icono: "person" },
+  { href: "/profile", texto: "Perfil", icono: "person", corto: "Perfil" },
 ];
 
 async function ShellUsuario({ children }: { children: ReactNode }) {
   const u = await exigirUsuario();
+  const constancia = await constanciaUsuario();
   return (
-    <Shell items={ITEMS} nombre={u.fullName} rol="USER" cerrarSesion={cerrarSesion}>
+    <Shell
+      marca={<MarcaOficio cuenta={u.stellarAddress} nombre={u.fullName} />}
+      insignia={<InsigniaConstancia cuenta={u.stellarAddress} constancia={constancia} />}
+      items={ITEMS}
+      nombre={u.fullName}
+      rol="USER"
+      cerrarSesion={cerrarSesion}
+    >
       {children}
     </Shell>
   );
