@@ -5,6 +5,7 @@ import { STELLAR } from "./stellar";
 // (que paga la comisión) y el registro (que comprueba la creación de la cuenta).
 export type Operacion =
   | { tipo: "crear" }
+  | { tipo: "control"; trabajador: string }
   | { tipo: "retiro"; trabajador: string; stroops: bigint }
   | {
       tipo: "aporte";
@@ -13,6 +14,15 @@ export type Operacion =
       /** Cobro que originó el aporte, en stroops (solo con `deposit_split`). */
       cobroStroops?: bigint;
     };
+
+// Funciones del contrato que mueven dinero con la forma (trabajador, monto).
+// `retirar` ya no existe: permitiría saltarse la espera de 24 horas.
+const TIPO_POR_FUNCION: Record<string, "aporte" | "retiro" | undefined> = {
+  aportar: "aporte",
+  retirar_emergencia: "retiro",
+  completar_retiro: "retiro",
+  retiro_urgente: "retiro",
+};
 
 export function interpretar(func: xdr.HostFunction): Operacion | null {
   if (func.type === "hostFunctionTypeInvokeContract") {
@@ -45,16 +55,31 @@ export function interpretar(func: xdr.HostFunction): Operacion | null {
         cobroStroops: cobro,
       };
     }
-    if (nombre !== "aportar" && nombre !== "retirar") return null;
+    if (nombre === "solicitar_retiro" || nombre === "cancelar_retiro") {
+      // Se envían, pero no mueven dinero: no se anotan como movimientos.
+      const esperados = nombre === "solicitar_retiro" ? 2 : 1;
+      const [trabajador, monto] = args;
+      if (
+        args.length !== esperados ||
+        typeof trabajador !== "string" ||
+        (esperados === 2 && (typeof monto !== "bigint" || monto <= BigInt(0)))
+      ) {
+        return null;
+      }
+      return { tipo: "control", trabajador };
+    }
+    const tipo = TIPO_POR_FUNCION[nombre];
+    if (!tipo) return null;
     const [trabajador, monto] = args;
-    if (args.length !== 2 || typeof trabajador !== "string" || typeof monto !== "bigint") {
+    if (
+      args.length !== 2 ||
+      typeof trabajador !== "string" ||
+      typeof monto !== "bigint" ||
+      monto <= BigInt(0)
+    ) {
       return null;
     }
-    return {
-      tipo: nombre === "aportar" ? "aporte" : "retiro",
-      trabajador,
-      stroops: monto,
-    };
+    return { tipo, trabajador, stroops: monto } as Operacion;
   }
   if (func.type === "hostFunctionTypeCreateContractV2") {
     const { executable } = func.createContractV2;
