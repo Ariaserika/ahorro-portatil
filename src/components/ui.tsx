@@ -2,17 +2,28 @@ import type { ReactNode } from "react";
 
 // Piezas visuales compartidas (sistema Índigo Pulso). Sin estado: sirven en servidor y cliente.
 export const tarjeta =
-  "rounded-3xl border border-pulso-outline-variant bg-pulso-surface p-4 flex flex-col gap-3";
+  "rounded-3xl border border-pulso-outline-variant bg-pulso-tarjeta p-4 flex flex-col gap-3 shadow-sm";
 export const titulo = "font-headline text-[22px] leading-7 font-semibold text-pulso-on-surface";
 export const etiqueta = "font-label text-[12px] font-semibold text-pulso-on-surface-variant";
 export const campo =
   "w-full rounded-lg border border-pulso-outline-variant bg-pulso-surface-lowest px-3 py-2.5 text-[15px] text-pulso-on-surface placeholder:text-pulso-outline";
 export const boton =
-  "inline-flex items-center justify-center gap-2 rounded-full bg-pulso-primary px-6 py-3 font-label text-[15px] font-semibold text-pulso-on-primary shadow-lg shadow-pulso-primary/20 cursor-pointer transition-opacity disabled:opacity-40 disabled:cursor-not-allowed";
+  "inline-flex items-center justify-center gap-2 rounded-full bg-pulso-primary px-6 py-3.5 font-label text-[16px] font-semibold text-pulso-on-primary shadow-lg shadow-pulso-primary/25 cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed";
 export const botonSec =
   "inline-flex items-center justify-center gap-2 rounded-full border border-pulso-outline-variant bg-pulso-surface-lowest px-4 py-2 font-label text-[14px] font-semibold text-pulso-on-surface cursor-pointer hover:bg-pulso-surface-high disabled:opacity-40 disabled:cursor-not-allowed";
 export const botonPeligro =
   "inline-flex items-center justify-center gap-2 rounded-full bg-pulso-error px-4 py-2 font-label text-[14px] font-semibold text-pulso-on-error cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
+
+/** Recuadro de ícono con el índigo de la marca. */
+export const iconoMarca =
+  "inline-flex shrink-0 items-center justify-center rounded-md bg-pulso-primary text-pulso-on-primary shadow-sm shadow-pulso-primary/25";
+/** Chip de selección rápida (montos y porcentajes). */
+export const chip = (activo: boolean) =>
+  `rounded-full border py-2 cifras text-[13px] font-semibold cursor-pointer transition-colors ${
+    activo
+      ? "border-pulso-primary/40 bg-pulso-surface text-pulso-primary"
+      : "border-transparent bg-pulso-surface-high text-pulso-on-surface hover:bg-pulso-surface"
+  }`;
 
 export const urlTx = (hash: string) => `https://stellar.expert/explorer/testnet/tx/${hash}`;
 export const urlCuenta = (a: string) => `https://stellar.expert/explorer/testnet/contract/${a}`;
@@ -36,7 +47,7 @@ type Tono = "neutro" | "ok" | "aviso" | "error" | "info";
 const TONOS: Record<Tono, string> = {
   neutro: "bg-pulso-surface-high text-pulso-on-surface-variant",
   ok: "bg-pulso-secondary-container text-pulso-on-secondary-container",
-  aviso: "bg-pulso-tertiary-container text-pulso-on-tertiary-container",
+  aviso: "bg-pulso-tertiary-container text-white",
   error: "bg-pulso-error-container text-pulso-on-error-container",
   info: "bg-pulso-primary-container text-pulso-on-primary-container",
 };
@@ -67,12 +78,16 @@ export function Kpi(p: {
   icono?: string;
 }) {
   return (
-    <div className="rounded-3xl border border-pulso-outline-variant bg-pulso-surface p-4 flex flex-col gap-1">
-      <span className="flex items-center justify-between gap-2">
+    <div className="rounded-3xl border border-pulso-outline-variant bg-pulso-tarjeta p-4 flex flex-col gap-1 shadow-sm">
+      <span className="flex items-center gap-2.5">
+        {p.icono && (
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-pulso-surface-high text-pulso-primary">
+            <Icono nombre={p.icono} className="text-[20px]" />
+          </span>
+        )}
         <span className={etiqueta}>{p.etiqueta}</span>
-        {p.icono && <Icono nombre={p.icono} className="text-[20px] text-pulso-primary" />}
       </span>
-      <span className="cifras text-[26px] leading-[32px] font-semibold text-pulso-on-surface">
+      <span className="cifras mt-1 text-[24px] leading-[32px] font-semibold text-pulso-on-surface">
         {p.valor}
       </span>
       {p.nota && <span className="text-[12px] text-pulso-on-surface-variant">{p.nota}</span>}
@@ -92,6 +107,25 @@ export function CabeceraPagina(p: { titulo: string; descripcion?: string; accion
         )}
       </div>
       {p.acciones}
+    </div>
+  );
+}
+
+/** Barra de avance (0 a 100). */
+export function Barra({ valor, etiqueta: texto }: { valor: number; etiqueta: string }) {
+  return (
+    <div
+      role="progressbar"
+      aria-valuenow={Math.floor(valor)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={texto}
+      className="h-3.5 w-full overflow-hidden rounded-full border border-pulso-outline-variant bg-pulso-surface-low"
+    >
+      <div
+        className="h-full rounded-full bg-gradient-to-r from-pulso-primary to-pulso-secondary transition-[width]"
+        style={{ width: `${valor}%` }}
+      />
     </div>
   );
 }

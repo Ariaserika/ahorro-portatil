@@ -25,7 +25,7 @@ Proyecto para **Stellar Hacks: Full Orbit** (DoraHacks). El detalle del producto
 
 | Rol | Entra a | Qué hace |
 | --- | --- | --- |
-| **USER** (trabajador) | `/dashboard` `/savings` `/transactions` `/projection` `/profile` | Resumen con meta, depositar y retirar contra el contrato Soroban, historial propio, proyección, perfil |
+| **USER** (trabajador) | `/dashboard` `/savings` `/qoli` `/qoli/oficio` `/transactions` `/projection` `/profile` | Resumen con meta, armario de la mascota Qoli (colección de trajes según el oficio, que se desbloquean con el avance de la meta), depositar y retirar contra el contrato Soroban, historial propio, proyección, perfil |
 | **ADMIN** | `/admin` `/admin/users` `/admin/transactions` `/admin/analytics` `/admin/audit` | Consola: usuarios (buscar, filtrar, ordenar, suspender/reactivar), transacciones (verificar en la red, ver en Stellar Expert), analítica y auditoría |
 
 Cada rol ve solo lo suyo: un ADMIN que abre `/dashboard` va a `/admin`, y un USER que abre `/admin` va a `/dashboard` (y queda en la auditoría). `/login` y `/register` son públicas.
