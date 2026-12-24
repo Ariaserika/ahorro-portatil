@@ -13,3 +13,6 @@ export const STELLAR = {
 // Tipo de cambio de demostración: 1 XLM de prueba equivale a S/ 1.
 export const STROOPS_POR_CENTIMO = BigInt(100_000);
 export const BLEND_POOL = "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF";
+
+// Parte de cada aporte que el contrato manda a Emergencia; el resto va a Futuro.
+export const PORCENTAJE_EMERGENCIA = 30;

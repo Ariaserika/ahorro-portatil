@@ -20,7 +20,7 @@ export default async function Page() {
 
   return (
     <>
-      <CabeceraPagina titulo="Mi ahorro" descripcion="Aporta, retira y mira cómo crece. Cada operación la firmas tú con tu passkey." />
+      <CabeceraPagina titulo="Mi ahorro" descripcion="Registra tus cobros, retira de Emergencia cuando lo necesites y protege tu Futuro. Cada operación la firmas tú con tu passkey." />
       <Ahorro cuenta={u.stellarAddress} aportado={r.aportado} retirado={r.retirado} />
 
       <section className={tarjeta}>
