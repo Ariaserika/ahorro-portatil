@@ -2,7 +2,7 @@
 export const STELLAR = {
   rpcUrl: "https://soroban-testnet.stellar.org",
   networkPassphrase: "Test SDF Network ; September 2015",
-  contratoAhorro: "CC2DLAQV2JYH44TC2M6GHVPWK6JHLKTEREW2ND3UEKOO6D67UXB6IWGZ",
+  contratoAhorro: "CAS5PMKGT74ILQWZR4744URSCVP3KTTLTTX4EWEIPHIKCYQNNOOMHEDE",
   tokenXlm: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
   // Contratos publicados por smart-account-kit (OpenZeppelin, sin auditoría del SDK).
   cuentaWasmHash:
