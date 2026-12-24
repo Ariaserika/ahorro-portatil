@@ -64,7 +64,9 @@ export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }
   const retiroC = aCentimos(retiro);
   const disponibleC = saldos ? aCent(saldos.disponible) : 0;
   const aporteValido = aporte > 0 && (!saldos || aporte <= disponibleC);
-  const retiroValido = retiroC !== null && saldos !== undefined && retiroC <= ahorrado;
+  // Provisional: hasta que la interfaz tenga bolsillos, el retiro sale de Emergencia.
+  const emergenciaC = saldos ? aCent(saldos.emergencia) : 0;
+  const retiroValido = retiroC !== null && saldos !== undefined && retiroC <= emergenciaC;
   const rendimiento = ahorrado - (p.aportado - p.retirado);
 
   async function kitConectado() {
@@ -112,7 +114,7 @@ export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }
               percentage: pendiente.porcentaje,
               extra: aStroops(pendiente.extra),
             })
-          : await contrato[pendiente.operacion]({
+          : await contrato[pendiente.operacion === "retirar" ? "retirar_emergencia" : pendiente.operacion]({
               trabajador: p.cuenta,
               monto: aStroops(pendiente.centimos),
             });
@@ -264,7 +266,7 @@ export function Ahorro(p: { cuenta: string; aportado: number; retirado: number }
             Monto (S/)
             <input className={`${campo} cifras`} inputMode="decimal" value={retiro} onChange={(e) => setRetiro(e.target.value)} placeholder="0.00" />
           </label>
-          <button type="button" className={`${botonSec} self-start`} disabled={!saldos} onClick={() => setRetiro((Math.floor(ahorrado) / 100).toFixed(2))}>
+          <button type="button" className={`${botonSec} self-start`} disabled={!saldos} onClick={() => setRetiro((Math.floor(emergenciaC) / 100).toFixed(2))}>
             Retirar todo lo disponible
           </button>
           <p className={`text-[14px] ${retiroC && !retiroValido ? "text-pulso-error" : "text-pulso-on-surface-variant"}`}>

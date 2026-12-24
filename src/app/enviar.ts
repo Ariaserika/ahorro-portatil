@@ -93,6 +93,8 @@ export async function enviar(
             income: cobro,
             stellarTxHash: envio.hash,
             stellarAddress: operacion.trabajador,
+            bolsillo: operacion.tipo === "retiro" ? operacion.bolsillo : null,
+            contrato: STELLAR.contratoAhorro,
             userId: usuarioId,
             status: "PENDING",
             network: "testnet",

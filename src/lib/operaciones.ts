@@ -6,7 +6,12 @@ import { STELLAR } from "./stellar";
 export type Operacion =
   | { tipo: "crear" }
   | { tipo: "control"; trabajador: string }
-  | { tipo: "retiro"; trabajador: string; stroops: bigint }
+  | {
+      tipo: "retiro";
+      trabajador: string;
+      stroops: bigint;
+      bolsillo: "emergencia" | "futuro";
+    }
   | {
       tipo: "aporte";
       trabajador: string;
@@ -17,11 +22,14 @@ export type Operacion =
 
 // Funciones del contrato que mueven dinero con la forma (trabajador, monto).
 // `retirar` ya no existe: permitiría saltarse la espera de 24 horas.
-const TIPO_POR_FUNCION: Record<string, "aporte" | "retiro" | undefined> = {
-  aportar: "aporte",
-  retirar_emergencia: "retiro",
-  completar_retiro: "retiro",
-  retiro_urgente: "retiro",
+const TIPO_POR_FUNCION: Record<
+  string,
+  { tipo: "aporte" } | { tipo: "retiro"; bolsillo: "emergencia" | "futuro" } | undefined
+> = {
+  aportar: { tipo: "aporte" },
+  retirar_emergencia: { tipo: "retiro", bolsillo: "emergencia" },
+  completar_retiro: { tipo: "retiro", bolsillo: "futuro" },
+  retiro_urgente: { tipo: "retiro", bolsillo: "futuro" },
 };
 
 export function interpretar(func: xdr.HostFunction): Operacion | null {
@@ -68,8 +76,8 @@ export function interpretar(func: xdr.HostFunction): Operacion | null {
       }
       return { tipo: "control", trabajador };
     }
-    const tipo = TIPO_POR_FUNCION[nombre];
-    if (!tipo) return null;
+    const funcion = TIPO_POR_FUNCION[nombre];
+    if (!funcion) return null;
     const [trabajador, monto] = args;
     if (
       args.length !== 2 ||
@@ -79,7 +87,7 @@ export function interpretar(func: xdr.HostFunction): Operacion | null {
     ) {
       return null;
     }
-    return { tipo, trabajador, stroops: monto } as Operacion;
+    return { ...funcion, trabajador, stroops: monto };
   }
   if (func.type === "hostFunctionTypeCreateContractV2") {
     const { executable } = func.createContractV2;

@@ -43,7 +43,22 @@ export async function registrarCreacion(credentialId: string, hash: string) {
 export type Kit = Awaited<ReturnType<typeof crearKit>>;
 
 type Args = { trabajador: string; monto: bigint };
+/** Lo que devuelve `saldos` del contrato. En los tiempos, 0 significa "no aplica". */
+export type SaldosContrato = {
+  emergencia: bigint;
+  futuro: bigint;
+  solicitud_monto: bigint;
+  solicitud_disponible_desde: bigint; // segundos Unix
+  comodin_disponible_desde: bigint; // segundos Unix
+};
+
 type Ahorro = {
+  retirar_emergencia(a: Args): Promise<contract.AssembledTransaction<unknown>>;
+  solicitar_retiro(a: Args): Promise<contract.AssembledTransaction<unknown>>;
+  cancelar_retiro(a: { trabajador: string }): Promise<contract.AssembledTransaction<unknown>>;
+  completar_retiro(a: Args): Promise<contract.AssembledTransaction<unknown>>;
+  retiro_urgente(a: Args): Promise<contract.AssembledTransaction<unknown>>;
+  saldos(a: { trabajador: string }): Promise<{ result: SaldosContrato }>;
   deposit_split(a: {
     trabajador: string;
     amount: bigint;
@@ -51,7 +66,6 @@ type Ahorro = {
     extra: bigint;
   }): Promise<contract.AssembledTransaction<unknown>>;
   aportar(a: Args): Promise<contract.AssembledTransaction<unknown>>;
-  retirar(a: Args): Promise<contract.AssembledTransaction<unknown>>;
   saldo(a: { trabajador: string }): Promise<{ result: bigint }>;
 };
 
@@ -65,16 +79,27 @@ export async function contratoAhorro() {
   return cliente as unknown as Ahorro;
 }
 
-/** `ahorrado` incluye el rendimiento; `disponible` es XLM libre en la cuenta. */
+/**
+ * `ahorrado` es la suma de ambos bolsillos con rendimiento; `disponible` es XLM libre
+ * en la cuenta. Los tiempos (`*DesdeMs`) vienen en milisegundos, o 0 si no aplican.
+ */
 export async function leerSaldos(cuenta: string) {
   const { Asset, rpc } = await import("@stellar/stellar-sdk");
   const servidor = new rpc.Server(STELLAR.rpcUrl);
-  const [disponible, ahorrado] = await Promise.all([
+  const [disponible, { result: s }] = await Promise.all([
     servidor.getSACBalance(cuenta, Asset.native(), STELLAR.networkPassphrase),
-    contratoAhorro().then((c) => c.saldo({ trabajador: cuenta })),
+    contratoAhorro().then((c) => c.saldos({ trabajador: cuenta })),
   ]);
+  const emergencia = BigInt(s.emergencia);
+  const futuro = BigInt(s.futuro);
+  const aMs = (segundos: bigint) => Number(segundos) * 1000;
   return {
     disponible: BigInt(disponible.balanceEntry?.amount ?? 0),
-    ahorrado: BigInt(ahorrado.result),
+    emergencia,
+    futuro,
+    ahorrado: emergencia + futuro,
+    solicitudMonto: BigInt(s.solicitud_monto),
+    solicitudDesdeMs: aMs(BigInt(s.solicitud_disponible_desde)),
+    comodinDesdeMs: aMs(BigInt(s.comodin_disponible_desde)),
   };
 }
