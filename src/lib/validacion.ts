@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { IDS_TIPO_OBJETIVO } from "./objetivo";
 
 // Todo lo que llega del navegador se valida aquí, en el servidor.
 const b64url = (min: number, max: number) =>
@@ -43,7 +44,9 @@ export const cambioEstadoSchema = z.object({
 
 export const metaSchema = z.object({
   // Entre S/ 1 y S/ 10 millones, en céntimos.
-  centimos: z.number().int().min(100).max(1_000_000_000).nullable(),
+  centimos: z.number().int().min(100).max(1_000_000_000),
+  tipo: z.enum(IDS_TIPO_OBJETIVO),
+  nombre: z.string().trim().min(2, "Ponle un nombre de al menos 2 letras.").max(60),
 });
 
 export const hashSchema = z.string().regex(/^[0-9a-f]{64}$/);

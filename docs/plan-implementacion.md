@@ -2,7 +2,7 @@
 
 23 dic 2026 · Entrega: 29 dic 2026 · Actualizado: 24 dic 2026
 
-**Estado:** las funcionalidades 1 y 2 ya están integradas en `origin/main`; sus casillas aún no se han revisado una por una. Las funcionalidades 4 y 5 son una propuesta y parten de lo que ya existe en la rama `feat/ui-new-jobs`, todavía sin integrar.
+**Estado:** las funcionalidades 1 y 2 ya están integradas en `origin/main`; sus casillas aún no se han revisado una por una. `feat/ui-new-jobs` ya se integró en `main`. La funcionalidad 5 (datos, servidor e interfaz) está implementada, salvo avisar cuánto acercó cada aporte y aplicar su migración en la base real. La funcionalidad 4 sigue siendo una propuesta, sin empezar.
 
 Cubre cinco funcionalidades. Las tres primeras vienen del [PRD](./PRD%20Ahorro%20Portátil%20-%20Ahorro%20y%20Pensión%20Portátil%20para%20Trabajadores%20Informales.md): disparadores por flujo, Doble Bolsillo y bóveda de micro-ahorro. Se suman la racha semanal inteligente y los niveles con objetivo tangible.
 
@@ -14,7 +14,7 @@ Cubre cinco funcionalidades. Las tres primeras vienen del [PRD](./PRD%20Ahorro%2
 | 2. Doble Bolsillo | Un solo saldo con retiro inmediato | Todo: dos balances, espera, cancelación y comodín |
 | 3. Bóveda de micro-ahorro | Vault compartido en Blend, reparto proporcional y lectura cada 15 s | Mínimo de S/ 1 en la app y rendimiento por bolsillo |
 | 4. Racha semanal | En `feat/ui-new-jobs`: rachas por día, semana y mes, según el oficio; basta 1 aporte por periodo | Exigir 3 aportes por semana, escudos y lecciones |
-| 5. Niveles y objetivo | Meta en soles; en `feat/ui-new-jobs`, cinco etapas de Qoli según el avance | Nombre y tipo de objetivo, y fecha estimada de llegada |
+| 5. Niveles y objetivo | Meta en soles con nombre, tipo y fecha estimada de llegada; cinco etapas de Qoli según el avance | Aplicar la migración en la base real y avisar cuánto acercó cada aporte |
 
 La tabla describe el punto de partida del 23 de diciembre para las funcionalidades 1 a 3, y el del 24 para la 4 y la 5.
 
@@ -251,24 +251,24 @@ Ejemplo: 5 semanas cumplidas, una semana con 1 aporte protegida con escudo y otr
 
 ### Datos
 
-- [ ] Agregar a `users` las columnas opcionales `goal_type` y `goal_name`. El monto sigue en `savings_goal`.
-- [ ] Conservar las metas actuales: quien solo tiene un monto lo mantiene y se le pide ponerle nombre.
+- [x] Agregar a `users` las columnas opcionales `goal_type` y `goal_name`. El monto sigue en `savings_goal`.
+- [x] Conservar las metas actuales: quien solo tiene un monto lo mantiene y se le pide ponerle nombre.
 
 ### Servidor
 
-- [ ] `src/lib/validacion.ts`: ampliar `metaSchema` con el tipo y un nombre de 2 a 60 caracteres.
-- [ ] `src/app/(app)/acciones.ts`: guardar tipo, nombre y monto juntos.
-- [ ] `src/lib/ahorro.ts`: función pura que calcule las semanas que faltan, con pruebas.
-- [ ] `src/lib/datos/usuario.ts`: calcular el ahorro neto semanal promedio con movimientos confirmados del contrato vigente.
+- [x] `src/lib/validacion.ts`: ampliar `metaSchema` con el tipo y un nombre de 2 a 60 caracteres.
+- [x] `src/app/(app)/acciones.ts`: guardar tipo, nombre y monto juntos.
+- [x] `src/lib/ahorro.ts`: función pura que calcule las semanas que faltan, con pruebas.
+- [x] `src/lib/datos/usuario.ts`: calcular el ahorro neto semanal promedio con movimientos confirmados del contrato vigente.
 
 ### Interfaz
 
-- [ ] Formulario de objetivo: tipo con icono, nombre y monto.
-- [ ] Dashboard: reemplazar "Mi meta de ahorro" por el nombre del objetivo, con su avance, lo que falta y el nivel actual.
-- [ ] Mensaje tangible: "Ya tienes el 40% de tu viaje a Cusco. A tu ritmo, llegas en marzo de 2027".
+- [x] Formulario de objetivo: tipo con icono, nombre y monto.
+- [x] Dashboard: reemplazar "Mi meta de ahorro" por el nombre del objetivo, con su avance, lo que falta y el nivel actual.
+- [x] Mensaje tangible: "Ya tienes el 40% de tu viaje a Cusco. A tu ritmo, llegas en marzo de 2027".
 - [ ] Tras cada aporte, mostrar cuánto acercó al objetivo.
-- [ ] Al llegar al 100%, celebrarlo y ofrecer crear un objetivo nuevo.
-- [ ] Proyección: usar el nombre del objetivo en "Alcanzas tu meta" y "Te faltarían".
+- [x] Al llegar al 100%, celebrarlo y ofrecer crear un objetivo nuevo.
+- [x] Proyección: usar el nombre del objetivo en "Alcanzas tu meta" y "Te faltarían".
 
 ### Criterios de aceptación
 

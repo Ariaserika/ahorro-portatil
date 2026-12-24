@@ -71,6 +71,27 @@ export function proyectar(
   );
 }
 
+/**
+ * Semanas para alcanzar un objetivo al ritmo actual (funcionalidad 5).
+ * `null` cuando el ahorro neto semanal no alcanza (cero o negativo): no se inventa una fecha.
+ */
+export function semanasFaltantes(faltante: number, promedioSemanal: number): number | null {
+  if (faltante <= 0) return 0;
+  if (promedioSemanal <= 0) return null;
+  return Math.ceil(faltante / promedioSemanal);
+}
+
+const MESES = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+];
+
+/** «marzo de 2027», la cantidad de semanas después de `desde`. */
+export function fechaEstimada(desde: Date, semanas: number): string {
+  const fecha = new Date(desde.getTime() + semanas * 7 * 86_400_000);
+  return `${MESES[fecha.getUTCMonth()]} de ${fecha.getUTCFullYear()}`;
+}
+
 const formato = new Intl.NumberFormat("es-PE", {
   style: "currency",
   currency: "PEN",

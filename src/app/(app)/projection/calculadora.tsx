@@ -10,7 +10,16 @@ import { useSaldo } from "@/lib/use-saldo";
 const DIAS_POR_MES = 365 / 12;
 type Escenario = { nombre: string; tasa: number };
 
-export function Calculadora({ cuenta, meta }: { cuenta: string; meta: number | null }) {
+export function Calculadora({
+  cuenta,
+  meta,
+  nombreObjetivo,
+}: {
+  cuenta: string;
+  meta: number | null;
+  nombreObjetivo?: string | null;
+}) {
+  const nombre = nombreObjetivo ? `«${nombreObjetivo}»` : "tu meta";
   const { saldos } = useSaldo(cuenta);
   const [frecuencia, setFrecuencia] = useState<"diario" | "mensual">("mensual");
   const [monto, setMonto] = useState("100");
@@ -120,7 +129,7 @@ export function Calculadora({ cuenta, meta }: { cuenta: string; meta: number | n
                 </span>
                 {meta && (
                   <span className="text-[12px] text-pulso-on-surface-variant">
-                    {f.total >= meta ? "Alcanzas tu meta" : `Te faltarían ${soles(meta - f.total)} para tu meta`}
+                    {f.total >= meta ? `Alcanzas ${nombre}` : `Te faltarían ${soles(meta - f.total)} para ${nombre}`}
                   </span>
                 )}
               </div>
