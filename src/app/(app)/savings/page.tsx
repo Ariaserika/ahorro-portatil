@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CabeceraPagina, estadoTx, fechaLima, tarjeta, titulo, urlTx } from "@/components/ui";
 import { aCentimos, soles } from "@/lib/ahorro";
 import { movimientosUsuario, constanciaUsuario, rachaYEscudos, resumenUsuario } from "@/lib/datos/usuario";
+import { esCuentaDemo } from "@/lib/demo";
 import { exigirUsuario } from "@/lib/sesion";
 import { Ahorro } from "./ahorro";
 
@@ -25,8 +26,8 @@ export default async function Page({ searchParams }: PageProps<"/savings">) {
 
   return (
     <>
-      <CabeceraPagina titulo="Mi ahorro" descripcion="Registra tus cobros, retira de Emergencia cuando lo necesites y protege tu Futuro. Cada operación la firmas tú con tu passkey." />
-      <Ahorro cuenta={u.stellarAddress} aportado={r.aportado} retirado={r.retirado} meta={u.savingsGoal} constancia={constancia} racha={{ racha: racha.racha, aportesEstaSemana: racha.aportesEstaSemana, cumplidaEstaSemana: racha.cumplidaEstaSemana, escudosDisponibles: racha.escudosDisponibles }} montoInicial={montoInicial} key={montoInicial} />
+      <CabeceraPagina titulo="Mi ahorro" descripcion={`Registra tus cobros, retira de Emergencia cuando lo necesites y protege tu Futuro. ${esCuentaDemo(u.stellarAddress) ? "Cuenta demo: el servidor firma por ti." : "Cada operación la firmas tú con tu passkey."}`} />
+      <Ahorro cuenta={u.stellarAddress} aportado={r.aportado} retirado={r.retirado} meta={u.savingsGoal} constancia={constancia} racha={{ racha: racha.racha, aportesEstaSemana: racha.aportesEstaSemana, cumplidaEstaSemana: racha.cumplidaEstaSemana, escudosDisponibles: racha.escudosDisponibles }} demo={esCuentaDemo(u.stellarAddress)} montoInicial={montoInicial} key={montoInicial} />
 
       <section className={tarjeta}>
         <div className="flex items-center justify-between gap-2">

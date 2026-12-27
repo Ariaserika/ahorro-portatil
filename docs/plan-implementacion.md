@@ -302,8 +302,8 @@ Ejemplo: 5 semanas cumplidas, una semana con 1 aporte protegida con escudo y otr
 5. [x] Cambiar `contratoAhorro` en `src/lib/stellar.ts` y desplegar la web.
    - Hacer los pasos 3 a 5 seguidos: mientras la web apunte al contrato anterior, "Registrar cobro" y los retiros nuevos fallan.
    - Cada aporte renueva el TTL del contrato (`guardar`); si pasan semanas sin uso en testnet, extenderlo antes de la demostración.
-6. [ ] Probar en el navegador con passkey: registro, aporte, retiro de Emergencia, solicitud, cancelación y comodín.
-7. [ ] Crear una solicitud a más tardar el 27 de diciembre y completarla 24 horas después.
+6. [x] Probar en el navegador: se hizo con la cuenta demo custodial (sin passkey): login con contraseña, aporte con redondeo (S/ 7.70 en una transacción), retiro de Emergencia y solicitud de Futuro. Sin probar con passkey: cancelación y comodín.
+7. [ ] Solicitud de S/ 5.00 de Futuro creada el 26 de diciembre con la cuenta demo; completarla a partir del **27 de diciembre a las 21:58 (hora de Lima)**.
 8. [ ] Actualizar el README y el PRD con las funciones, la dirección y los hashes nuevos.
 
 ## Riesgos
