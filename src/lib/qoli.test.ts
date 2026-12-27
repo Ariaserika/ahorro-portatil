@@ -8,6 +8,7 @@ import {
   calcularConstancia,
   calcularRachaSemanal,
   celebracionesDe,
+  celebracionesDeRacha,
   desbloqueados,
   indiceEtapa,
   leerAtuendo,
@@ -162,4 +163,17 @@ test("la semana anterior solo se puede proteger si no llegó a 3 aportes y no ti
 
   const yaProtegida = calcularRachaSemanal([], [semanaAnterior], hoy);
   assert.equal(yaProtegida.anteriorProtegible, false);
+});
+
+test("celebra la semana cumplida y el escudo ganado solo cuando cambian", () => {
+  const antes = { racha: 3, aportesEstaSemana: 2, cumplidaEstaSemana: false, escudosDisponibles: 0 };
+  const despues = { racha: 4, aportesEstaSemana: 3, cumplidaEstaSemana: true, escudosDisponibles: 1 };
+  assert.deepEqual(celebracionesDeRacha(antes, despues), [
+    { tipo: "semana", racha: 4, aportes: 3 },
+    { tipo: "escudo", escudos: 1 },
+  ]);
+  // Un aporte más en una semana ya cumplida no vuelve a celebrar.
+  assert.deepEqual(celebracionesDeRacha(despues, { ...despues, aportesEstaSemana: 4 }), []);
+  // El segundo aporte de la semana tampoco celebra.
+  assert.deepEqual(celebracionesDeRacha(antes, { ...antes, aportesEstaSemana: 2 }), []);
 });

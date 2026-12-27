@@ -14,11 +14,13 @@ import {
   solesFino,
 } from "@/lib/ahorro";
 import { contratoAhorro, crearKit, type Kit } from "@/lib/cadena";
-import { celebracionesDe, progresoMeta, type Celebracion as Logro, type Constancia } from "@/lib/qoli";
+import { celebracionesDe, celebracionesDeRacha, progresoMeta, type Celebracion as Logro, type Constancia, type ResumenRacha } from "@/lib/qoli";
 import { PORCENTAJE_EMERGENCIA, STELLAR, STROOPS_POR_CENTIMO } from "@/lib/stellar";
 import { useQoli } from "@/lib/use-qoli";
 import { useSaldo } from "@/lib/use-saldo";
 import { enviar } from "../../enviar";
+import { leerRacha } from "../acciones";
+import { operarDemo } from "../demo";
 
 const PORCENTAJES = [5, 10, 15];
 const MONTOS = [1, 5, 10, 20, 50];
@@ -59,6 +61,8 @@ type Pendiente =
 
 const AVISO_ESPERA =
   "El 30% de cada aporte (Emergencia) lo puedes retirar cuando quieras. El 70% restante (Futuro) está protegido: para retirarlo debes solicitarlo y esperar 24 horas, y luego volver a confirmar con tu passkey.";
+const AVISO_ESPERA_DEMO =
+  "El 30% de cada aporte (Emergencia) lo puedes retirar cuando quieras. El 70% restante (Futuro) está protegido: para retirarlo debes solicitarlo y esperar 24 horas, y luego completarlo tú. Cuenta demo: el servidor firma por ti, sin passkey.";
 
 function cuentaRegresiva(ms: number) {
   const t = Math.max(0, Math.ceil(ms / 1000));
@@ -74,6 +78,9 @@ export function Ahorro(p: {
   retirado: number;
   meta: number | null;
   constancia: Constancia;
+  racha: ResumenRacha;
+  /** Cuenta demo custodial: el servidor firma sus operaciones, no una passkey. */
+  demo?: boolean;
   montoInicial: string;
 }) {
   const router = useRouter();
@@ -169,44 +176,71 @@ export function Ahorro(p: {
     if (!pendiente) return;
     setOcupado(true);
     try {
-      const kit = await kitConectado();
-      const contrato = await contratoAhorro();
-      const monto = aStroops(pendiente.centimos);
-      let tx;
-      switch (pendiente.operacion) {
-        case "deposit_split":
-          tx = await contrato.deposit_split({
-            trabajador: p.cuenta,
-            amount: aStroops(pendiente.cobro),
-            percentage: pendiente.porcentaje,
-            extra: aStroops(pendiente.extra),
-          });
-          break;
-        case "cancelar_retiro":
-          tx = await contrato.cancelar_retiro({ trabajador: p.cuenta });
-          break;
-        default:
-          tx = await contrato[pendiente.operacion]({ trabajador: p.cuenta, monto });
+      if (p.demo) {
+        const r = await operarDemo(
+          pendiente.operacion === "deposit_split"
+            ? { operacion: pendiente.operacion, cobro: pendiente.cobro, porcentaje: pendiente.porcentaje, extra: pendiente.extra }
+            : pendiente.operacion === "cancelar_retiro"
+              ? { operacion: pendiente.operacion }
+              : { operacion: pendiente.operacion, centimos: pendiente.centimos },
+        );
+        if (!r.ok) throw new Error(r.error);
+      } else {
+        const kit = await kitConectado();
+        const contrato = await contratoAhorro();
+        const monto = aStroops(pendiente.centimos);
+        let tx;
+        switch (pendiente.operacion) {
+          case "deposit_split":
+            tx = await contrato.deposit_split({
+              trabajador: p.cuenta,
+              amount: aStroops(pendiente.cobro),
+              percentage: pendiente.porcentaje,
+              extra: aStroops(pendiente.extra),
+            });
+            break;
+          case "cancelar_retiro":
+            tx = await contrato.cancelar_retiro({ trabajador: p.cuenta });
+            break;
+          default:
+            tx = await contrato[pendiente.operacion]({ trabajador: p.cuenta, monto });
+        }
+        await kit.sign(tx); // aquí se pide la huella
+        const op = tx.built?.operations[0];
+        if (op?.type !== "invokeHostFunction") throw new Error("Transacción inesperada.");
+        const envio = await enviar(
+          op.func.toXdr("base64"),
+          (op.auth ?? []).map((a) => a.toXdr("base64")),
+        );
+        // Solo se celebra lo que la red confirmó.
+        if (!envio.ok) throw new Error(envio.error);
       }
-      await kit.sign(tx); // aquí se pide la huella
-      const op = tx.built?.operations[0];
-      if (op?.type !== "invokeHostFunction") throw new Error("Transacción inesperada.");
-      const envio = await enviar(
-        op.func.toXdr("base64"),
-        (op.auth ?? []).map((a) => a.toXdr("base64")),
-      );
-      // Solo se celebra lo que la red confirmó.
-      if (!envio.ok) throw new Error(envio.error);
-      avisar("ok", `${TEXTOS[pendiente.operacion].exito(pendiente.centimos)} confirmado en Stellar.`);
+      const esAporte = pendiente.operacion === "aportar" || pendiente.operacion === "deposit_split";
+      let aviso = `${TEXTOS[pendiente.operacion].exito(pendiente.centimos)} confirmado en Stellar.`;
+      if (esAporte && p.meta && saldos) {
+        // Cuánto acercó este aporte al objetivo (funcionalidad 5).
+        const antes = progresoMeta(ahorrado, p.meta);
+        const despues = progresoMeta(ahorrado + pendiente.centimos, p.meta);
+        const faltan = Math.max(0, p.meta - Math.round(ahorrado + pendiente.centimos));
+        aviso +=
+          faltan === 0
+            ? " ¡Alcanzaste tu objetivo!"
+            : ` Tu objetivo avanzó ${(despues - antes).toFixed(1)} puntos, hasta ${despues.toFixed(1)}%. Faltan ${soles(faltan)}.`;
+      }
+      avisar("ok", aviso);
       setCobro("");
       setMonto("");
       setRetiroEmergencia("");
       setRetiroFuturo("");
       setUrgente("");
       // Sin el saldo previo no se sabe si cambió de etapa ni cuánto tiene: no se celebra a ciegas.
-      if (saldos && (pendiente.operacion === "aportar" || pendiente.operacion === "deposit_split")) {
-        const despues = ahorrado + pendiente.centimos;
-        setLogros(celebracionesDe({ trajes, antes: ahorrado, despues, meta: p.meta, constancia: p.constancia, regla: oficio.constancia }));
+      if (esAporte) {
+        // Racha y escudos se leen del servidor: es quien decide cuándo se gana un escudo.
+        const deRacha = await leerRacha().then((despues) => celebracionesDeRacha(p.racha, despues), () => []);
+        const deQoli = saldos
+          ? celebracionesDe({ trajes, antes: ahorrado, despues: ahorrado + pendiente.centimos, meta: p.meta, constancia: p.constancia, regla: oficio.constancia })
+          : [];
+        setLogros([...deRacha, ...deQoli]);
       }
       setPendiente(null);
       await refrescar();
@@ -263,7 +297,7 @@ export function Ahorro(p: {
           <div className="rounded-lg border border-white/25 bg-white/15 px-3 py-2">
             <dt className="font-label text-[12px] font-semibold">Para aportar</dt>
             <dd className="cifras text-[15px] font-semibold">{saldos ? solesFino(disponibleC, 2) : "…"}</dd>
-            {saldos && saldos.disponible < BigInt(1_000_000) && (
+            {!p.demo && saldos && saldos.disponible < BigInt(1_000_000) && (
               <dd>
                 <button type="button" className="cursor-pointer text-left font-label text-[12px] font-semibold underline" onClick={fondear} disabled={ocupado}>
                   Pedir XLM de prueba
@@ -274,7 +308,7 @@ export function Ahorro(p: {
         </dl>
       </section>
 
-      <Aviso>{AVISO_ESPERA}</Aviso>
+      <Aviso>{p.demo ? AVISO_ESPERA_DEMO : AVISO_ESPERA}</Aviso>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <form onSubmit={pedirAporte} className={tarjeta}>
@@ -440,7 +474,7 @@ export function Ahorro(p: {
       >
         {pendiente && (
           <p>
-            {CONFIRMACION[pendiente.operacion].texto(soles(pendiente.centimos))} Te pediremos tu huella o Face ID, y solo lo daremos por hecho cuando la red Stellar lo confirme.
+            {CONFIRMACION[pendiente.operacion].texto(soles(pendiente.centimos))} {p.demo ? "El servidor firma por la cuenta demo y" : "Te pediremos tu huella o Face ID, y"} solo lo daremos por hecho cuando la red Stellar lo confirme.
           </p>
         )}
       </Confirmar>

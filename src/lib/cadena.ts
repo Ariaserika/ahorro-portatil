@@ -83,11 +83,23 @@ export async function contratoAhorro() {
  * `ahorrado` es la suma de ambos bolsillos con rendimiento; `disponible` es XLM libre
  * en la cuenta. Los tiempos (`*DesdeMs`) vienen en milisegundos, o 0 si no aplican.
  */
+/** XLM de una cuenta clásica (G…), como la cuenta demo: su saldo no está en el contrato del token. */
+async function saldoDeCuentaClasica(cuenta: string): Promise<bigint> {
+  const r = await fetch(`https://horizon-testnet.stellar.org/accounts/${cuenta}`);
+  if (!r.ok) return BigInt(0);
+  const d = (await r.json()) as { balances: { asset_type: string; balance: string }[] };
+  const nativo = d.balances.find((b) => b.asset_type === "native")?.balance ?? "0";
+  const [entero, fraccion = ""] = nativo.split(".");
+  return BigInt(entero + fraccion.padEnd(7, "0").slice(0, 7));
+}
+
 export async function leerSaldos(cuenta: string) {
   const { Asset, rpc } = await import("@stellar/stellar-sdk");
   const servidor = new rpc.Server(STELLAR.rpcUrl);
   const [disponible, { result: s }] = await Promise.all([
-    servidor.getSACBalance(cuenta, Asset.native(), STELLAR.networkPassphrase),
+    cuenta.startsWith("G")
+      ? saldoDeCuentaClasica(cuenta).then((amount) => ({ balanceEntry: { amount } }))
+      : servidor.getSACBalance(cuenta, Asset.native(), STELLAR.networkPassphrase),
     contratoAhorro().then((c) => c.saldos({ trabajador: cuenta })),
   ]);
   const emergencia = BigInt(s.emergencia);

@@ -12,6 +12,7 @@ import {
   inicioDe,
   origenDeLaSolicitud,
 } from "@/lib/sesion";
+import { hashClave, verificarClave } from "@/lib/clave";
 import { loginSchema, registroSchema } from "@/lib/validacion";
 import { b64u, verificarAsercion } from "@/lib/webauthn";
 
@@ -20,8 +21,8 @@ const RETO_VIGENCIA_MS = 5 * 60 * 1000;
 export type Respuesta<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 /** Reto aleatorio de un solo uso. Se descarta a los 5 minutos o al usarse. */
-export async function pedirReto(proposito: "login" | "register"): Promise<Respuesta<{ reto: string }>> {
-  if (proposito !== "login" && proposito !== "register") return { ok: false, error: "Solicitud no válida." };
+export async function pedirReto(proposito: "register"): Promise<Respuesta<{ reto: string }>> {
+  if (proposito !== "register") return { ok: false, error: "Solicitud no válida." };
   const reto = randomBytes(32).toString("base64url");
   await prisma.authChallenge.deleteMany({ where: { expiresAt: { lt: new Date() } } });
   await prisma.authChallenge.create({
@@ -31,42 +32,34 @@ export async function pedirReto(proposito: "login" | "register"): Promise<Respue
 }
 
 /** Consumo atómico: si dos solicitudes usan el mismo reto, solo una lo consigue. */
-async function consumirReto(reto: string, proposito: "login" | "register") {
+async function consumirReto(reto: string, proposito: "register") {
   const { count } = await prisma.authChallenge.deleteMany({
     where: { challenge: reto, purpose: proposito, expiresAt: { gt: new Date() } },
   });
   return count === 1;
 }
 
-const FALLO_LOGIN = "No pudimos verificar tu passkey. Inténtalo de nuevo.";
+const FALLO_LOGIN = "Correo o contraseña incorrectos.";
 
 export async function iniciarSesion(entrada: unknown): Promise<Respuesta<{ destino: string }>> {
   const datos = loginSchema.safeParse(entrada);
   if (!datos.success) return { ok: false, error: FALLO_LOGIN };
-  const { reto, asercion } = datos.data;
+  const { email, password } = datos.data;
 
-  if (!(await consumirReto(reto, "login"))) return { ok: false, error: FALLO_LOGIN };
+  const usuario = await prisma.user.findUnique({ where: { email } });
+  // Se verifica siempre (aunque el correo no exista) y se responde lo mismo en cada fallo.
+  const valida = await verificarClave(password, usuario?.passwordHash ?? null);
+  if (!usuario || !valida) return { ok: false, error: FALLO_LOGIN };
 
-  const passkey = await prisma.passkey.findUnique({
-    where: { id: asercion.credentialId },
-    include: { user: true },
-  });
-  if (!passkey) return { ok: false, error: FALLO_LOGIN };
-
-  const { origen, rpId } = await origenDeLaSolicitud();
-  const valida = verificarAsercion({ asercion, publicKey: passkey.publicKey, reto, origen, rpId });
-  if (!valida) return { ok: false, error: FALLO_LOGIN };
-
-  if (passkey.user.accountStatus !== "ACTIVE") {
+  if (usuario.accountStatus !== "ACTIVE") {
     return { ok: false, error: "Tu cuenta está suspendida. Contacta a soporte." };
   }
 
-  await prisma.passkey.update({ where: { id: passkey.id }, data: { lastUsedAt: new Date() } });
-  await crearSesion(passkey.userId);
-  if (passkey.user.role === "ADMIN") {
-    await auditar({ actorId: passkey.userId, action: "ADMIN_LOGIN", result: "SUCCESS" });
+  await crearSesion(usuario.id);
+  if (usuario.role === "ADMIN") {
+    await auditar({ actorId: usuario.id, action: "ADMIN_LOGIN", result: "SUCCESS" });
   }
-  return { ok: true, destino: inicioDe(passkey.user.role) };
+  return { ok: true, destino: inicioDe(usuario.role) };
 }
 
 const FALLO_REGISTRO = "No se pudo crear la cuenta. Revisa los datos o inicia sesión si ya tienes una.";
@@ -75,7 +68,7 @@ export async function registrarCuenta(entrada: unknown): Promise<Respuesta<{ des
   const datos = registroSchema.safeParse(entrada);
   if (!datos.success) {
     // Solo se muestran los mensajes que escribimos para el formulario; el resto es ruido técnico.
-    const campo = datos.error.issues.find((i) => ["fullName", "email", "dni"].includes(String(i.path[0])));
+    const campo = datos.error.issues.find((i) => ["fullName", "email", "dni", "password"].includes(String(i.path[0])));
     return { ok: false, error: campo?.message ?? FALLO_REGISTRO };
   }
   const d = datos.data;
@@ -106,6 +99,7 @@ export async function registrarCuenta(entrada: unknown): Promise<Respuesta<{ des
           dni: d.dni,
           role: "USER",
           stellarAddress: d.stellarAddress,
+          passwordHash: await hashClave(d.password),
           passkeys: { create: { id: d.asercion.credentialId, publicKey: Buffer.from(publicKey) } },
         },
       });

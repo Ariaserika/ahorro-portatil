@@ -8,6 +8,7 @@ import { cerrarSesion } from "../(auth)/acciones";
 
 const ITEMS = [
   { href: "/dashboard", texto: "Inicio", icono: "home", corto: "Inicio" },
+  { href: "/asesor", texto: "Tu Asesor", icono: "forum", corto: "Asesor" },
   { href: "/savings", texto: "Mi ahorro", icono: "savings", corto: "Ahorrar" },
   { href: "/qoli", texto: "Armario de Qoli", icono: "checkroom", corto: "Qoli" },
   { href: "/transactions", texto: "Historial", icono: "receipt_long", corto: "Historial" },

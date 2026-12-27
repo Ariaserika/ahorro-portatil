@@ -55,6 +55,8 @@ model User {
   role           Role          @default(USER)
   /// Cuenta inteligente (contrato C...) creada con la passkey.
   stellarAddress String        @unique @map("stellar_address")
+  /// Contraseña con scrypt (`s1$sal$hash`). Vacía en cuentas que aún no la definieron.
+  passwordHash   String?       @map("password_hash")
   accountStatus  AccountStatus @default(ACTIVE) @map("account_status")
   /// Meta de ahorro elegida por el usuario, en céntimos de sol.
   savingsGoal    Int?          @map("savings_goal")

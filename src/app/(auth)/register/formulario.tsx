@@ -29,7 +29,12 @@ export function FormularioRegistro() {
       fullName: String(f.get("fullName") ?? ""),
       email: String(f.get("email") ?? ""),
       dni: String(f.get("dni") ?? ""),
+      password: String(f.get("password") ?? ""),
     };
+    if (datos.password !== String(f.get("password2") ?? "")) {
+      setError("Las contraseñas no coinciden.");
+      return;
+    }
     setOcupado(true);
     setError("");
     try {
@@ -62,8 +67,8 @@ export function FormularioRegistro() {
     <form className={tarjeta} onSubmit={(e) => enviar(e, false)}>
       <h1 className={titulo}>Crear cuenta</h1>
       <p className="text-[14px] text-pulso-on-surface-variant">
-        Tu cuenta se protege con huella o Face ID. Pedirá tu verificación dos veces: al crear la
-        passkey y al confirmar que es tuya.
+        Entrarás con tu correo y tu contraseña. Además, al crear la cuenta se genera una passkey
+        (huella o Face ID) en este dispositivo: es la que firma tus movimientos de ahorro en Stellar.
       </p>
       <label className={`${etiqueta} flex flex-col gap-1`}>
         Nombre completo
@@ -76,6 +81,14 @@ export function FormularioRegistro() {
       <label className={`${etiqueta} flex flex-col gap-1`}>
         DNI <span className="font-normal">(opcional)</span>
         <input name="dni" inputMode="numeric" pattern="\d{8}" maxLength={8} placeholder="8 dígitos" className={`${campo} cifras`} />
+      </label>
+      <label className={`${etiqueta} flex flex-col gap-1`}>
+        Contraseña
+        <input name="password" type="password" required minLength={8} maxLength={200} autoComplete="new-password" placeholder="Mínimo 8 caracteres" className={campo} />
+      </label>
+      <label className={`${etiqueta} flex flex-col gap-1`}>
+        Repite la contraseña
+        <input name="password2" type="password" required minLength={8} maxLength={200} autoComplete="new-password" className={campo} />
       </label>
       {error && (
         <p role="alert" className="rounded-2xl bg-pulso-error-container px-4 py-2.5 text-[14px] text-pulso-on-error-container">
