@@ -22,6 +22,7 @@ export const registroSchema = z.object({
     .trim()
     .transform((v) => (v === "" ? undefined : v))
     .pipe(z.string().regex(/^\d{8}$/, "El DNI tiene 8 dígitos.").optional()),
+  password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres.").max(200),
   stellarAddress: direccionStellar,
   publicKey: z.string().regex(/^[A-Za-z0-9_-]{87}$/), // 65 bytes en base64url
   creationHash: z.string().regex(/^[0-9a-f]{64}$/),
@@ -30,8 +31,8 @@ export const registroSchema = z.object({
 });
 
 export const loginSchema = z.object({
-  reto: b64url(20, 100),
-  asercion: asercionSchema,
+  email: z.string().trim().toLowerCase().email().max(254),
+  password: z.string().min(1).max(200),
 });
 
 export const idSchema = z.string().uuid();
@@ -50,6 +51,18 @@ export const metaSchema = z.object({
 });
 
 export const hashSchema = z.string().regex(/^[0-9a-f]{64}$/);
+
+// Historial del chat con el Asesor (funcionalidad del agente conversacional). Se limita el
+// número de mensajes y su largo: lo que se manda al modelo es lo que ya validó este esquema.
+export const mensajesAsesorSchema = z
+  .array(
+    z.object({
+      rol: z.enum(["usuario", "asesor"]),
+      texto: z.string().trim().min(1).max(2000),
+    }),
+  )
+  .min(1)
+  .max(30);
 
 // Filtros de las tablas (vienen de la URL, así que también se validan).
 const entero = (def: number, max: number) =>
