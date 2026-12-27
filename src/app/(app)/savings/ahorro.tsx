@@ -14,11 +14,12 @@ import {
   solesFino,
 } from "@/lib/ahorro";
 import { contratoAhorro, crearKit, type Kit } from "@/lib/cadena";
-import { celebracionesDe, progresoMeta, type Celebracion as Logro, type Constancia } from "@/lib/qoli";
+import { celebracionesDe, celebracionesDeRacha, progresoMeta, type Celebracion as Logro, type Constancia, type ResumenRacha } from "@/lib/qoli";
 import { PORCENTAJE_EMERGENCIA, STELLAR, STROOPS_POR_CENTIMO } from "@/lib/stellar";
 import { useQoli } from "@/lib/use-qoli";
 import { useSaldo } from "@/lib/use-saldo";
 import { enviar } from "../../enviar";
+import { leerRacha } from "../acciones";
 
 const PORCENTAJES = [5, 10, 15];
 const MONTOS = [1, 5, 10, 20, 50];
@@ -74,6 +75,7 @@ export function Ahorro(p: {
   retirado: number;
   meta: number | null;
   constancia: Constancia;
+  racha: ResumenRacha;
   montoInicial: string;
 }) {
   const router = useRouter();
@@ -197,16 +199,32 @@ export function Ahorro(p: {
       );
       // Solo se celebra lo que la red confirmó.
       if (!envio.ok) throw new Error(envio.error);
-      avisar("ok", `${TEXTOS[pendiente.operacion].exito(pendiente.centimos)} confirmado en Stellar.`);
+      const esAporte = pendiente.operacion === "aportar" || pendiente.operacion === "deposit_split";
+      let aviso = `${TEXTOS[pendiente.operacion].exito(pendiente.centimos)} confirmado en Stellar.`;
+      if (esAporte && p.meta && saldos) {
+        // Cuánto acercó este aporte al objetivo (funcionalidad 5).
+        const antes = progresoMeta(ahorrado, p.meta);
+        const despues = progresoMeta(ahorrado + pendiente.centimos, p.meta);
+        const faltan = Math.max(0, p.meta - Math.round(ahorrado + pendiente.centimos));
+        aviso +=
+          faltan === 0
+            ? " ¡Alcanzaste tu objetivo!"
+            : ` Tu objetivo avanzó ${(despues - antes).toFixed(1)} puntos, hasta ${despues.toFixed(1)}%. Faltan ${soles(faltan)}.`;
+      }
+      avisar("ok", aviso);
       setCobro("");
       setMonto("");
       setRetiroEmergencia("");
       setRetiroFuturo("");
       setUrgente("");
       // Sin el saldo previo no se sabe si cambió de etapa ni cuánto tiene: no se celebra a ciegas.
-      if (saldos && (pendiente.operacion === "aportar" || pendiente.operacion === "deposit_split")) {
-        const despues = ahorrado + pendiente.centimos;
-        setLogros(celebracionesDe({ trajes, antes: ahorrado, despues, meta: p.meta, constancia: p.constancia, regla: oficio.constancia }));
+      if (esAporte) {
+        // Racha y escudos se leen del servidor: es quien decide cuándo se gana un escudo.
+        const deRacha = await leerRacha().then((despues) => celebracionesDeRacha(p.racha, despues), () => []);
+        const deQoli = saldos
+          ? celebracionesDe({ trajes, antes: ahorrado, despues: ahorrado + pendiente.centimos, meta: p.meta, constancia: p.constancia, regla: oficio.constancia })
+          : [];
+        setLogros([...deRacha, ...deQoli]);
       }
       setPendiente(null);
       await refrescar();

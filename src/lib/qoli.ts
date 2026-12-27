@@ -175,7 +175,26 @@ const UNIDADES: Record<Ritmo, [string, string]> = {
 /** «1 día», «6 semanas», «10 aportes». */
 export const textoCuenta = (n: number, ritmo: Ritmo) => `${n} ${UNIDADES[ritmo][n === 1 ? 0 : 1]}`;
 
+/** Lo que la pantalla de ahorro necesita saber de la racha semanal para celebrarla. */
+export type ResumenRacha = Pick<EstadoRacha, "racha" | "aportesEstaSemana" | "cumplidaEstaSemana"> & {
+  escudosDisponibles: number;
+};
+
+/** Qué celebrar al comparar la racha antes y después de un aporte confirmado. */
+export function celebracionesDeRacha(antes: ResumenRacha, despues: ResumenRacha): Celebracion[] {
+  const lista: Celebracion[] = [];
+  if (!antes.cumplidaEstaSemana && despues.cumplidaEstaSemana) {
+    lista.push({ tipo: "semana", racha: despues.racha, aportes: despues.aportesEstaSemana });
+  }
+  if (despues.escudosDisponibles > antes.escudosDisponibles) {
+    lista.push({ tipo: "escudo", escudos: despues.escudosDisponibles });
+  }
+  return lista;
+}
+
 export type Celebracion =
+  | { tipo: "semana"; racha: number; aportes: number }
+  | { tipo: "escudo"; escudos: number }
   | { tipo: "etapa"; etapa: number; traje: Traje }
   | { tipo: "constancia"; ritmo: Ritmo; n: number; cada: number; ahorrado: number };
 

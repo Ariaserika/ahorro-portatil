@@ -214,7 +214,7 @@ Ejemplo: 5 semanas cumplidas, una semana con 1 aporte protegida con escudo y otr
 - [x] Botón "Usar escudo", con una confirmación que indique qué semana protege.
 - [x] Si la semana anterior no se cumplió, avisar hasta cuándo se puede proteger, sin lenguaje de culpa.
 - [x] Insignia del encabezado: mostrar la racha semanal.
-- [ ] Celebración al cumplir la semana y al ganar un escudo. Se dejó como mensaje en línea en la tarjeta del dashboard; falta el modal de `Celebracion` que ya usan las demás celebraciones.
+- [x] Celebración al cumplir la semana y al ganar un escudo, con el modal de `Celebracion` tras un aporte confirmado. Quien decide si se ganó un escudo es el servidor (`leerRacha`).
 - [x] Tres lecciones cortas con una pregunta cada una: fondo de emergencia, por qué separar al cobrar y qué es el rendimiento.
 
 ### Criterios de aceptación
@@ -266,7 +266,7 @@ Ejemplo: 5 semanas cumplidas, una semana con 1 aporte protegida con escudo y otr
 - [x] Formulario de objetivo: tipo con icono, nombre y monto.
 - [x] Dashboard: reemplazar "Mi meta de ahorro" por el nombre del objetivo, con su avance, lo que falta y el nivel actual.
 - [x] Mensaje tangible: "Ya tienes el 40% de tu viaje a Cusco. A tu ritmo, llegas en marzo de 2027".
-- [ ] Tras cada aporte, mostrar cuánto acercó al objetivo.
+- [x] Tras cada aporte, mostrar cuánto acercó al objetivo (puntos ganados, nuevo porcentaje y lo que falta).
 - [x] Al llegar al 100%, celebrarlo y ofrecer crear un objetivo nuevo.
 - [x] Proyección: usar el nombre del objetivo en "Alcanzas tu meta" y "Te faltarían".
 

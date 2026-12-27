@@ -35,6 +35,39 @@ export function Celebracion(p: { oficio: Oficio; datos: Datos | null; alCerrar: 
       }}
       className="m-auto max-h-[96dvh] w-[min(94vw,26rem)] overflow-y-auto rounded-3xl border border-pulso-outline-variant bg-pulso-tarjeta p-0 text-pulso-on-surface shadow-xl backdrop:bg-black/50"
     >
+      {datos?.tipo === "semana" && (
+        <div className="hero flex flex-col items-center gap-4 p-6 text-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-pulso-secondary-container px-4 py-1 font-label text-[12px] font-semibold text-pulso-on-secondary-container">
+            <Icono nombre="local_fire_department" className="[font-variation-settings:'FILL'_1] !text-[16px]" /> Racha semanal
+          </span>
+          <Qoli coleccion={oficio.coleccion} puestos={trajes.slice(0, 3).map((t) => t.id)} feliz className="h-44 w-56" />
+          <h2 id="titulo-celebracion" className="font-headline text-[28px] leading-[34px] font-bold text-balance">
+            ¡Cumpliste tu semana!
+          </h2>
+          <p className="text-[16px] opacity-90">
+            Llevas {datos.aportes} aportes esta semana y {datos.racha} {datos.racha === 1 ? "semana seguida" : "semanas seguidas"}.
+          </p>
+          <button type="button" onClick={p.alCerrar} className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 font-label text-[16px] font-semibold text-[#2a14b4] shadow-lg hover:bg-[#f0f3ff]">
+            Seguir <Icono nombre="arrow_forward" className="text-[22px]" />
+          </button>
+        </div>
+      )}
+      {datos?.tipo === "escudo" && (
+        <div className="hero flex flex-col items-center gap-4 p-6 text-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-pulso-secondary-container px-4 py-1 font-label text-[12px] font-semibold text-pulso-on-secondary-container">
+            <Icono nombre="shield" className="[font-variation-settings:'FILL'_1] !text-[16px]" /> Escudo ganado
+          </span>
+          <h2 id="titulo-celebracion" className="font-headline text-[28px] leading-[34px] font-bold text-balance">
+            ¡Ganaste un escudo!
+          </h2>
+          <p className="text-[16px] opacity-90">
+            Te premiamos por tu constancia. Si una semana no llegas a 3 aportes, puedes usarlo para conservar tu racha. Tienes {datos.escudos}.
+          </p>
+          <button type="button" onClick={p.alCerrar} className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 font-label text-[16px] font-semibold text-[#2a14b4] shadow-lg hover:bg-[#f0f3ff]">
+            Seguir <Icono nombre="arrow_forward" className="text-[22px]" />
+          </button>
+        </div>
+      )}
       {datos?.tipo === "etapa" && (
         <div className="flex flex-col items-center gap-4 p-6 text-center">
           <span className={insignia}>

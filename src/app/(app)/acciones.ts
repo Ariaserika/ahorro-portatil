@@ -4,8 +4,21 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { buscarLeccion, referenciaLeccion } from "@/lib/lecciones";
 import { semanaLima } from "@/lib/qoli";
+import { rachaYEscudos } from "@/lib/datos/usuario";
+import type { ResumenRacha } from "@/lib/qoli";
 import { exigirUsuario } from "@/lib/sesion";
 import { metaSchema } from "@/lib/validacion";
+
+/** Racha y escudos al día, para celebrar justo después de un aporte confirmado. */
+export async function leerRacha(): Promise<ResumenRacha> {
+  const r = await rachaYEscudos();
+  return {
+    racha: r.racha,
+    aportesEstaSemana: r.aportesEstaSemana,
+    cumplidaEstaSemana: r.cumplidaEstaSemana,
+    escudosDisponibles: r.escudosDisponibles,
+  };
+}
 
 /** El objetivo es del usuario de la sesión: el servidor ignora cualquier id que mande el navegador. */
 export async function guardarMeta(entrada: unknown): Promise<{ ok: boolean; error?: string }> {
