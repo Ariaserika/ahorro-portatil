@@ -9,11 +9,14 @@ export function Qoli({
   puestos = [],
   feliz = false,
   className = "h-52 w-64",
+  viewBox = "0 0 280 220",
 }: {
   coleccion?: Coleccion;
   puestos?: readonly string[];
   feliz?: boolean;
   className?: string;
+  /** Recorte del lienzo (por ejemplo, solo la cara para íconos pequeños). */
+  viewBox?: string;
 }) {
   const lleva = TRAJES[coleccion].filter((t) => puestos.includes(t.id)).sort((a, b) => orden(a.espacio) - orden(b.espacio));
   const nombres = lleva.map((t) => t.nombre.toLowerCase());
@@ -25,7 +28,7 @@ export function Qoli({
 
   return (
     <svg
-      viewBox="0 0 280 220"
+      viewBox={viewBox}
       className={`max-w-full ${className}`}
       role="img"
       aria-label={`Qoli, tu mascota de ahorro${nombres.length ? `, con ${nombres.join(", ")}` : ""}`}
