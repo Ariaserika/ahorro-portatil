@@ -35,4 +35,6 @@ const sal = randomBytes(16);
 const hash = `s1$${sal.toString("base64")}$${scryptSync(clave.normalize("NFKC"), sal, 64).toString("base64")}`;
 await sql`update users set password_hash = ${hash}, updated_at = now() where id = ${u.id}`;
 await sql`delete from sessions where user_id = ${u.id}`;
+// Quien recibe una clave nueva no debe seguir bloqueado por intentos anteriores.
+await sql`delete from login_intentos where email = ${correo}`;
 console.log("Contraseña definida y sesiones anteriores cerradas.");

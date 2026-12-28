@@ -193,3 +193,19 @@ export async function movimientosUsuario(f: z.infer<typeof filtroMovimientosSche
   ]);
   return armarPagina(filas.map(aMov), total, f.pagina);
 }
+
+/** Todos los movimientos que cumplen los filtros (sin paginar), para exportarlos a PDF. Tope de 1000. */
+export async function movimientosParaPdf(f: z.infer<typeof filtroMovimientosSchema>, id?: string) {
+  const u = await exigirUsuario();
+  const where: Prisma.TransactionWhereInput = id
+    ? { userId: u.id, id }
+    : {
+        userId: u.id,
+        ...(f.tipo && { type: f.tipo }),
+        ...(f.estado && { status: f.estado }),
+        ...(rangoFechas(f.desde, f.hasta) && { createdAt: rangoFechas(f.desde, f.hasta) }),
+        ...(f.q && { stellarTxHash: { contains: f.q.toLowerCase() } }),
+      };
+  const filas = await prisma.transaction.findMany({ where, orderBy: { createdAt: "desc" }, take: 1000 });
+  return filas.map(aMov);
+}
