@@ -5,10 +5,10 @@ import { EsqueletoPagina } from "@/components/ui";
 import { constanciaUsuario, rachaYEscudos } from "@/lib/datos/usuario";
 import { exigirUsuario } from "@/lib/sesion";
 import { cerrarSesion } from "../(auth)/acciones";
+import { BurbujaAsesor } from "./asesor/burbuja";
 
 const ITEMS = [
   { href: "/dashboard", texto: "Inicio", icono: "home", corto: "Inicio" },
-  { href: "/asesor", texto: "Tu Asesor", icono: "forum", corto: "Asesor" },
   { href: "/savings", texto: "Mi ahorro", icono: "savings", corto: "Ahorrar" },
   { href: "/qoli", texto: "Armario de Qoli", icono: "checkroom", corto: "Qoli" },
   { href: "/transactions", texto: "Historial", icono: "receipt_long", corto: "Historial" },
@@ -29,6 +29,7 @@ async function ShellUsuario({ children }: { children: ReactNode }) {
       cerrarSesion={cerrarSesion}
     >
       {children}
+      <BurbujaAsesor />
     </Shell>
   );
 }

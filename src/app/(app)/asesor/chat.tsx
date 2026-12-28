@@ -8,7 +8,7 @@ type Mensaje = { rol: "usuario" | "asesor"; texto: string };
 const SALUDO =
   "¡Hola! Soy tu Asesor de Ahorro Portátil. Puedes preguntarme sobre tu ahorro, tus deudas o cómo sacarle más provecho a la app. ¿En qué te ayudo hoy?";
 
-export function ChatAsesor() {
+export function ChatAsesor({ className = "h-[70vh]" }: { className?: string } = {}) {
   const [mensajes, setMensajes] = useState<Mensaje[]>([{ rol: "asesor", texto: SALUDO }]);
   const [entrada, setEntrada] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -56,7 +56,7 @@ export function ChatAsesor() {
   }
 
   return (
-    <div className={`${tarjeta} h-[70vh]`}>
+    <div className={`${tarjeta} ${className}`}>
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto pr-1">
         {mensajes.map((m, i) => (
           <div key={i} className={`flex ${m.rol === "usuario" ? "justify-end" : "justify-start"}`}>
