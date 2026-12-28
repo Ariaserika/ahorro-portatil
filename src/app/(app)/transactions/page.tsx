@@ -22,6 +22,7 @@ export default async function Page({ searchParams }: PageProps<"/transactions">)
   const [datos, resumen] = await Promise.all([movimientosUsuario(f), resumenUsuario()]);
   const params = { q: f.q, tipo: f.tipo, estado: f.estado, desde: f.desde, hasta: f.hasta };
   const hayFiltros = Object.values(params).some(Boolean);
+  const consultaPdf = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]).toString();
 
   return (
     <>
@@ -55,6 +56,18 @@ export default async function Page({ searchParams }: PageProps<"/transactions">)
             <input type="date" name="hasta" defaultValue={f.hasta} className={entrada} />
           </CampoFiltro>
         </FormularioFiltros>
+
+        {datos.total > 0 ? (
+          <div className="mb-3 flex justify-end">
+            <a
+              href={`/api/historial/pdf${consultaPdf ? `?${consultaPdf}` : ""}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-pulso-outline-variant px-4 py-2 text-[13px] font-semibold text-pulso-primary hover:bg-pulso-surface-low"
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">picture_as_pdf</span>
+              Descargar PDF{hayFiltros ? " (con filtros)" : ""}
+            </a>
+          </div>
+        ) : null}
 
         {datos.filas.length === 0 ? (
           <EstadoVacio
@@ -91,6 +104,9 @@ export default async function Page({ searchParams }: PageProps<"/transactions">)
                     <Dato t="Destino">{m.destino ? <Direccion valor={m.destino} /> : "—"}</Dato>
                     {m.cobro ? <Dato t="Cobro que lo originó">{soles(m.cobro)}</Dato> : null}
                     {m.ledger ? <Dato t="Ledger">{m.ledger}</Dato> : null}
+                    <Dato t="Comprobante">
+                      <a className="text-pulso-primary underline" href={`/api/historial/pdf?id=${m.id}`}>Descargar PDF</a>
+                    </Dato>
                     <Dato t="Rendimiento">
                       El rendimiento se acredita a todo tu saldo, no a un movimiento: míralo arriba, en el rendimiento acumulado de tu cuenta.
                     </Dato>
