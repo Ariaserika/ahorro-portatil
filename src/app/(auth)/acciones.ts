@@ -13,6 +13,7 @@ import {
   origenDeLaSolicitud,
 } from "@/lib/sesion";
 import { hashClave, verificarClave } from "@/lib/clave";
+import { VENTANA_MS, evaluarIntentos, minutosDeEspera } from "@/lib/limite";
 import { loginSchema, registroSchema } from "@/lib/validacion";
 import { b64u, verificarAsercion } from "@/lib/webauthn";
 
@@ -46,10 +47,38 @@ export async function iniciarSesion(entrada: unknown): Promise<Respuesta<{ desti
   if (!datos.success) return { ok: false, error: FALLO_LOGIN };
   const { email, password } = datos.data;
 
+  // Límite de intentos: se cuenta por correo, exista o no, para no delatar qué correos hay.
+  // Se revisa antes de verificar la clave: durante el bloqueo ni la correcta sirve.
+  const desde = new Date(Date.now() - VENTANA_MS);
+  const fallos = await prisma.loginAttempt.findMany({
+    where: { email, createdAt: { gt: desde } },
+    select: { createdAt: true },
+  });
+  const estado = evaluarIntentos(fallos.map((f) => f.createdAt), new Date());
+  if (estado.bloqueado) {
+    return {
+      ok: false,
+      error: `Demasiados intentos fallidos. Vuelve a intentarlo en ${minutosDeEspera(estado.esperaMs)} min.`,
+    };
+  }
+
   const usuario = await prisma.user.findUnique({ where: { email } });
   // Se verifica siempre (aunque el correo no exista) y se responde lo mismo en cada fallo.
   const valida = await verificarClave(password, usuario?.passwordHash ?? null);
-  if (!usuario || !valida) return { ok: false, error: FALLO_LOGIN };
+  if (!usuario || !valida) {
+    await prisma.loginAttempt.create({ data: { email } });
+    // De paso se limpian los intentos viejos, para que la tabla no crezca.
+    await prisma.loginAttempt.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 24 * 3600_000) } } });
+    const restantes = estado.restantes - 1;
+    return {
+      ok: false,
+      error:
+        restantes > 0
+          ? `${FALLO_LOGIN} Te ${restantes === 1 ? "queda 1 intento" : `quedan ${restantes} intentos`}.`
+          : `${FALLO_LOGIN} Superaste el límite: espera ${minutosDeEspera(VENTANA_MS)} min para volver a intentarlo.`,
+    };
+  }
+  await prisma.loginAttempt.deleteMany({ where: { email } });
 
   if (usuario.accountStatus !== "ACTIVE") {
     return { ok: false, error: "Tu cuenta está suspendida. Contacta a soporte." };

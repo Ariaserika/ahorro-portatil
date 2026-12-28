@@ -121,6 +121,16 @@ model AuthChallenge {
   @@map("auth_challenges")
 }
 
+/// Intentos fallidos de inicio de sesión, por correo (límite: 3 en 15 minutos).
+model LoginAttempt {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([email, createdAt])
+  @@map("login_intentos")
+}
+
 /// Movimientos de ahorro. Es la tabla `movimientos` que ya existía.
 /// Solo se escribe desde el servidor y, para aportes y retiros, tras enviarlos a la red.
 model Transaction {
