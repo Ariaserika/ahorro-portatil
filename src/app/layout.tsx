@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Afacad_Flux, Instrument_Sans, Spline_Sans_Mono } from "next/font/google";
+import { SCRIPT_TEMA } from "@/components/tema";
 import { ToastProvider } from "@/components/toast";
 import "./globals.css";
 
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${afacad.variable} ${instrument.variable} ${splineMono.variable} h-full antialiased`}
     >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
         {/* Íconos del sistema de diseño */}
         {/* display=block evita ver el nombre del ícono antes de que cargue la fuente */}
         {/* eslint-disable-next-line @next/next/no-page-custom-font, @next/next/google-font-display */}

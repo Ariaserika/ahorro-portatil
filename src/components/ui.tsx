@@ -8,11 +8,11 @@ export const etiqueta = "font-label text-[12px] font-semibold text-pulso-on-surf
 export const campo =
   "w-full rounded-lg border border-pulso-outline-variant bg-pulso-surface-lowest px-3 py-2.5 text-[15px] text-pulso-on-surface placeholder:text-pulso-outline";
 export const boton =
-  "inline-flex items-center justify-center gap-2 rounded-full bg-pulso-primary px-6 py-3.5 font-label text-[16px] font-semibold text-pulso-on-primary shadow-lg shadow-pulso-primary/25 cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed";
+  "inline-flex items-center justify-center gap-2 rounded-full bg-pulso-primary px-6 py-3.5 font-label text-[16px] font-semibold text-pulso-on-primary shadow-lg shadow-pulso-primary/25 cursor-pointer transition-opacity hover:opacity-90 disabled:!bg-pulso-surface-highest disabled:text-pulso-on-surface disabled:border disabled:border-pulso-outline disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed";
 export const botonSec =
-  "inline-flex items-center justify-center gap-2 rounded-full border border-pulso-outline-variant bg-pulso-surface-lowest px-4 py-2 font-label text-[14px] font-semibold text-pulso-on-surface cursor-pointer hover:bg-pulso-surface-high disabled:opacity-40 disabled:cursor-not-allowed";
+  "inline-flex items-center justify-center gap-2 rounded-full border border-pulso-outline-variant bg-pulso-surface-lowest px-4 py-2 font-label text-[14px] font-semibold text-pulso-on-surface cursor-pointer hover:bg-pulso-surface-high disabled:!bg-pulso-surface-high disabled:text-pulso-on-surface disabled:opacity-100 disabled:cursor-not-allowed";
 export const botonPeligro =
-  "inline-flex items-center justify-center gap-2 rounded-full bg-pulso-error px-4 py-2 font-label text-[14px] font-semibold text-pulso-on-error cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
+  "inline-flex items-center justify-center gap-2 rounded-full bg-pulso-error px-4 py-2 font-label text-[14px] font-semibold text-pulso-on-error cursor-pointer disabled:!bg-pulso-surface-highest disabled:text-pulso-on-surface disabled:border disabled:border-pulso-outline disabled:opacity-100 disabled:cursor-not-allowed";
 
 /** Recuadro de ícono con el índigo de la marca. */
 export const iconoMarca =

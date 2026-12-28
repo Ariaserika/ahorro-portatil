@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { BotonTema } from "./tema";
 import { Icono, iconoMarca } from "./ui";
 
 /** `corto`: rótulo en la barra inferior del móvil; sin él, el ítem solo sale en escritorio. */
@@ -58,6 +59,7 @@ export function Shell(p: {
           {p.rol === "ADMIN" ? "Administrador" : "Trabajador"}
         </p>
       </div>
+      <BotonTema conTexto />
       <form action={p.cerrarSesion}>
         <button className="flex w-full cursor-pointer items-center gap-3 rounded-full px-4 py-2.5 font-label text-[14px] font-semibold text-pulso-on-surface-variant hover:bg-pulso-surface-high">
           <Icono nombre="logout" className="text-[20px]" />
@@ -90,7 +92,10 @@ export function Shell(p: {
       <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-pulso-outline-variant bg-pulso-surface-lowest/95 px-4 py-2.5 backdrop-blur-md lg:hidden">
         {marca}
         {pestanas.length > 0 ? (
-          p.insignia
+          <div className="flex items-center gap-1">
+            {p.insignia}
+            <BotonTema />
+          </div>
         ) : (
           <button
             aria-label={abierto ? "Cerrar menú" : "Abrir menú"}
