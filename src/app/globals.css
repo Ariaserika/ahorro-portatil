@@ -226,3 +226,56 @@ a:focus-visible {
     animation: none;
   }
 }
+
+/* Chanchito del inicio: cae una moneda, entra por la ranura y él rebota (ciclo de 3.6 s, tres monedas) */
+.chanchito-moneda,
+.chanchito-cuerpo,
+.chanchito-suma {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.chanchito-moneda {
+  animation: chanchitoCae 3.6s cubic-bezier(0.55, 0, 0.9, 0.6) infinite;
+  opacity: 0;
+}
+.chanchito-cuerpo {
+  transform-origin: 50% 100%;
+  animation: chanchitoRebota 1.2s ease-out infinite;
+  animation-delay: 0.12s;
+}
+.chanchito-suma {
+  animation: chanchitoSuma 3.6s ease-out infinite;
+  opacity: 0;
+}
+@keyframes chanchitoCae {
+  0% { transform: translateY(0) scaleX(1); opacity: 0; }
+  6% { opacity: 1; }
+  20% { transform: translateY(20px) scaleX(0.2); }
+  35% { transform: translateY(41px) scaleX(1); }
+  50% { transform: translateY(62px) scaleX(0.2); }
+  70% { transform: translateY(82px) scaleX(0.9); opacity: 1; }
+  74% { transform: translateY(88px) scaleX(0.9); opacity: 0; }
+  100% { transform: translateY(88px); opacity: 0; }
+}
+@keyframes chanchitoRebota {
+  0% { transform: scale(1, 1); }
+  8% { transform: scale(1.05, 0.93); }
+  22% { transform: scale(0.98, 1.03); }
+  40%, 100% { transform: scale(1, 1); }
+}
+@keyframes chanchitoSuma {
+  0%, 70% { transform: translateY(0); opacity: 0; }
+  72% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { transform: translateY(-44px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chanchito-moneda,
+  .chanchito-cuerpo,
+  .chanchito-suma {
+    animation: none;
+  }
+  .chanchito-moneda:first-of-type {
+    opacity: 1;
+  }
+}
