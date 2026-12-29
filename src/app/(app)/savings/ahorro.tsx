@@ -15,11 +15,15 @@ import {
 } from "@/lib/ahorro";
 import { contratoAhorro, crearKit, type Kit } from "@/lib/cadena";
 import { celebracionesDe, celebracionesDeRacha, progresoMeta, type Celebracion as Logro, type Constancia, type ResumenRacha } from "@/lib/qoli";
-import { PORCENTAJE_EMERGENCIA, STELLAR, STROOPS_POR_CENTIMO } from "@/lib/stellar";
+import { PORCENTAJE_EMERGENCIA, STROOPS_POR_CENTIMO } from "@/lib/stellar";
 import { useQoli } from "@/lib/use-qoli";
 import { useSaldo } from "@/lib/use-saldo";
 import { enviar } from "../../enviar";
 import { leerRacha } from "../acciones";
+import { reponerFondos } from "../fondos";
+
+/** Por debajo de 5 XLM la cuenta se repone sola (el servidor vuelve a comprobarlo). */
+const MINIMO_FONDOS = BigInt(50_000_000);
 import { operarDemo } from "../demo";
 
 const PORCENTAJES = [5, 10, 15];
@@ -74,6 +78,7 @@ function cuentaRegresiva(ms: number) {
 
 export function Ahorro(p: {
   cuenta: string;
+  credentialId: string | null;
   aportado: number;
   retirado: number;
   meta: number | null;
@@ -87,6 +92,23 @@ export function Ahorro(p: {
   const avisar = useToast();
   const { saldos, fallo, refrescar } = useSaldo(p.cuenta);
   const kitRef = useRef<Kit | null>(null);
+
+  // XLM de prueba automáticos: si la cuenta casi no tiene, el servidor la repone solo (sin botón).
+  const reponiendo = useRef(false);
+  const sinFondos = !p.demo && !!saldos && saldos.disponible < MINIMO_FONDOS;
+  useEffect(() => {
+    if (!sinFondos || reponiendo.current) return;
+    reponiendo.current = true;
+    reponerFondos()
+      .then(async (r) => {
+        if (r.ok) await refrescar();
+        else avisar("error", r.error);
+      })
+      .finally(() => {
+        // Si falló, se vuelve a intentar en medio minuto; si funcionó, `sinFondos` ya no se cumple.
+        setTimeout(() => (reponiendo.current = false), 30_000);
+      });
+  }, [sinFondos, refrescar, avisar]);
 
   const [modo, setModo] = useState<"cobro" | "monto">(p.montoInicial ? "monto" : "cobro");
   const [cobro, setCobro] = useState("");
@@ -113,8 +135,8 @@ export function Ahorro(p: {
   const montoBajo = modo === "monto" && montoC !== null && montoC < MINIMO_MONTO_FIJO;
   const aporte = modo === "cobro" ? calculo.total : montoBajo ? 0 : (montoC ?? 0);
   const repartoEmergencia = Math.floor((aporte * PORCENTAJE_EMERGENCIA) / 100);
-  const disponibleC = saldos ? aCent(saldos.disponible) : 0;
-  const aporteValido = aporte > 0 && (!saldos || aporte <= disponibleC);
+  // En testnet el servidor repone los XLM de prueba, así que el monto no se limita por el saldo.
+  const aporteValido = aporte > 0;
   const { oficio, trajes, poner } = useQoli(p.cuenta, progresoMeta(ahorrado, p.meta));
   const rendimiento = ahorrado - (p.aportado - p.retirado);
 
@@ -144,8 +166,21 @@ export function Ahorro(p: {
   async function kitConectado() {
     const kit = (kitRef.current ??= await crearKit());
     if (!kit.isConnected || kit.contractId !== p.cuenta) {
-      const c = await kit.connectWallet({ contractId: p.cuenta, prompt: true });
-      if (!c) throw new Error("No se encontró tu passkey en este dispositivo.");
+      if (!p.credentialId) throw new Error("No se encontró tu passkey en este dispositivo.");
+      // Con solo la dirección el kit no sabe qué passkey usar ("Could not determine credential ID").
+      try {
+        const c = await kit.connectWallet({ credentialId: p.credentialId, contractId: p.cuenta });
+        if (!c) throw new Error("No se encontró tu passkey en este dispositivo.");
+      } catch (e) {
+        // Si el indexador público de Stellar no devuelve el origen de la cuenta (o este navegador no lo
+        // guardó), se usa lo que ya validó nuestro servidor: la dirección y la passkey de tu sesión.
+        // La firma sigue exigiendo tu passkey y la red verifica la clave pública al ejecutar.
+        if (!(e instanceof Error && e.name === "WalletProvenanceError")) throw e;
+        (kit as unknown as { setConnectedState(contractId: string, credentialId: string): void }).setConnectedState(
+          p.cuenta,
+          p.credentialId,
+        );
+      }
     }
     return kit;
   }
@@ -156,21 +191,6 @@ export function Ahorro(p: {
       : e instanceof Error
         ? e.message
         : "Algo salió mal.";
-
-  async function fondear() {
-    setOcupado(true);
-    try {
-      const kit = await kitConectado();
-      const r = await kit.fundWallet(STELLAR.tokenXlm);
-      if (!r.success) throw new Error(r.error.message);
-      await refrescar();
-      avisar("ok", "Listo: recibiste XLM de prueba.");
-    } catch (e) {
-      avisar("error", mensaje(e));
-    } finally {
-      setOcupado(false);
-    }
-  }
 
   async function ejecutar() {
     if (!pendiente) return;
@@ -186,6 +206,11 @@ export function Ahorro(p: {
         );
         if (!r.ok) throw new Error(r.error);
       } else {
+        // Aporte: el servidor se asegura de que la cuenta tenga XLM de prueba para ese monto.
+        if (pendiente.operacion === "aportar" || pendiente.operacion === "deposit_split") {
+          const f = await reponerFondos(pendiente.centimos);
+          if (!f.ok) throw new Error(f.error);
+        }
         const kit = await kitConectado();
         const contrato = await contratoAhorro();
         const monto = aStroops(pendiente.centimos);
@@ -289,21 +314,10 @@ export function Ahorro(p: {
             {fallo ? "No pudimos leer la red; reintentamos solos." : "Emergencia + Futuro, con rendimiento"}
           </p>
         </div>
-        <dl className="grid grid-cols-2 gap-2">
+        <dl className="grid gap-2">
           <div className="rounded-lg border border-white/25 bg-white/15 px-3 py-2">
             <dt className="font-label text-[12px] font-semibold">Rendimiento</dt>
             <dd className="cifras text-[15px] font-semibold">{saldos ? `+${solesFino(Math.max(rendimiento, 0), 6)}` : "…"}</dd>
-          </div>
-          <div className="rounded-lg border border-white/25 bg-white/15 px-3 py-2">
-            <dt className="font-label text-[12px] font-semibold">Para aportar</dt>
-            <dd className="cifras text-[15px] font-semibold">{saldos ? solesFino(disponibleC, 2) : "…"}</dd>
-            {!p.demo && saldos && saldos.disponible < BigInt(1_000_000) && (
-              <dd>
-                <button type="button" className="cursor-pointer text-left font-label text-[12px] font-semibold underline" onClick={fondear} disabled={ocupado}>
-                  Pedir XLM de prueba
-                </button>
-              </dd>
-            )}
           </div>
         </dl>
       </section>
@@ -371,9 +385,6 @@ export function Ahorro(p: {
             </>
           )}
           {montoBajo && <p className="text-[14px] text-pulso-error">El monto mínimo es S/ 1.</p>}
-          {aporte > 0 && saldos && aporte > disponibleC && (
-            <p className="text-[14px] text-pulso-error">No tienes XLM de prueba suficientes para este aporte.</p>
-          )}
           {aporte > 0 && (
             <p className="text-[14px] text-pulso-on-surface-variant">
               Se reparte: <strong className="cifras text-pulso-on-surface">{soles(repartoEmergencia)}</strong> a Emergencia
