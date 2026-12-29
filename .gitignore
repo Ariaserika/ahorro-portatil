@@ -53,3 +53,6 @@ ndigo_pulso_design_system_md.md
 
 # cliente de Prisma (se genera con `pnpm db:generar` / postinstall)
 /src/generated/
+
+# La plantilla sin secretos sí se sube
+!.env.example
