@@ -11,7 +11,57 @@ Proyecto para **Stellar Hacks: Full Orbit** (DoraHacks). El detalle del producto
 
 **Asesor con IA.** Un asistente conversacional (burbuja flotante con Qoli, [`/api/asesor`](src/app/api/asesor/route.ts) y [`src/lib/asesor.ts`](src/lib/asesor.ts)) que responde con los **datos reales de cada usuario**: saldo, meta, racha semanal, escudos y promedio de ahorro por semana. No es un chatbot genérico: sus ejemplos usan la situación de quien pregunta.
 
-> **Estado honesto.** El contrato con doble bolsillo está desplegado en testnet, con 18 pruebas unitarias. La app web está desplegada y se probó en producción, de principio a fin, con la **cuenta demo** (login, cobro con redondeo, retiro de Emergencia, solicitud y cierre del retiro de Futuro tras las 24 horas). Lo que **no** se ha probado de extremo a extremo es el flujo con **passkey de usuarios reales** (crear cuenta y firmar desde el navegador). Ver [Estado y limitaciones](#estado-y-limitaciones).
+> **Estado honesto.** El contrato con doble bolsillo está desplegado en testnet, con 18 pruebas unitarias. La app web está desplegada y se probó en producción, de principio a fin, con la **cuenta demo** (login, cobro con redondeo, retiro de Emergencia, solicitud y cierre del retiro de Futuro tras las 24 horas). El flujo con **passkey** (crear cuenta y firmar un aporte desde el navegador) se probó en `localhost`; falta repetirlo en producción con usuarios reales. Ver [Estado y limitaciones](#estado-y-limitaciones).
+
+## Para el jurado
+
+Todo corre en **Stellar testnet** (sin dinero real). Hay dos formas de probarlo:
+
+### 1. Entrar con la cuenta demo (la más rápida, sin passkey)
+
+| | |
+| --- | --- |
+| App | https://ahorro-portatil.vercel.app/login |
+| Correo | `demo@qolqe.com` |
+| Contraseña | `hoCB3TPlbpqf` |
+
+Es una cuenta de testnet aislada cuya llave custodia el servidor: firma por ti con una lista fija de operaciones y un tope de S/ 500 por operación. Se puede probar: cobro con redondeo y «Día bueno», retiro de Emergencia, solicitud de retiro de Futuro (espera de 24 horas, se puede cancelar), comodín de urgencia, historial con PDF, Armario de Qoli, proyección y el Asesor con IA (burbuja flotante). Tres intentos fallidos bloquean el correo 15 minutos.
+
+### 2. Crear tu propia cuenta (passkey)
+
+1. Abre https://ahorro-portatil.vercel.app/register y completa nombre, correo y contraseña.
+2. Acepta las **dos** confirmaciones con huella, Face ID o PIN (Windows Hello). Se crea tu cuenta inteligente de Stellar; no hay frase semilla.
+3. En **Mi ahorro** ya puedes aportar el monto que quieras: los XLM de prueba llegan solos a tu cuenta (1 XLM = S/ 1), sin pedirlos. Cada operación la firmas con tu passkey.
+
+La passkey queda atada al navegador y al dominio donde se creó.
+
+### Contratos y transacciones en testnet
+
+| Elemento | Valor |
+| --- | --- |
+| Contrato `Ahorro` (Soroban) | [`CAS5PMKGT74ILQWZR4744URSCVP3KTTLTTX4EWEIPHIKCYQNNOOMHEDE`](https://stellar.expert/explorer/testnet/contract/CAS5PMKGT74ILQWZR4744URSCVP3KTTLTTX4EWEIPHIKCYQNNOOMHEDE) |
+| Token (XLM de testnet) | `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` |
+| Pool de Blend (`TestnetV2`) | `CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF` |
+| Cuenta demo (Stellar) | [`GBR4BSPZWXEC4RKPDQMCZGIPCGSXKGI46LJNFRP53JRE4G325WG3CUET`](https://stellar.expert/explorer/testnet/account/GBR4BSPZWXEC4RKPDQMCZGIPCGSXKGI46LJNFRP53JRE4G325WG3CUET) |
+| Despliegue del contrato | [`d7581200…`](https://stellar.expert/explorer/testnet/tx/d7581200aa30d7c4e73cdbc61d40d31c1f6580e493edb079a1be37c110618e65) |
+
+Transacciones reales de la cuenta demo sobre este contrato (cada una se puede verificar en Stellar Expert; los montos están en soles, 1 XLM = S/ 1):
+
+| Operación | Monto | Transacción |
+| --- | --- | --- |
+| Aporte: cobro de S/ 47 al 10 % con redondeo | S/ 7.70 | [`77dc5c6f…`](https://stellar.expert/explorer/testnet/tx/77dc5c6fc4cbe851603bc4407359e935372cef207f0f6fb4bcb83820a4e3d8de) |
+| Retiro de Futuro (tras la espera de 24 h) | S/ 5.00 | [`81377d73…`](https://stellar.expert/explorer/testnet/tx/81377d73e319d5e7efa284bf6cad719ed4f73634b2142b1daa1a1cc12c00b5c8) |
+| Retiro de Emergencia | S/ 1.00 | [`863ea4c0…`](https://stellar.expert/explorer/testnet/tx/863ea4c09c3f02aaa74f4ba6c0082065fc6c76d11b696516ad36bbc754769be4) |
+| Aporte: cobro de S/ 100 | S/ 20.00 | [`de6ed768…`](https://stellar.expert/explorer/testnet/tx/de6ed768ae6d3c76df771fa87b3a1c906ef524ef93b723783f95dee3310f174b) |
+| Aporte: cobro de S/ 30 | S/ 3.00 | [`ed4c53d8…`](https://stellar.expert/explorer/testnet/tx/ed4c53d81dd456585e6f1e7ba921dc3340ae464c7a408ed981a89bc90faf1c5b) |
+
+### Correrlo tú mismo
+
+Pasos completos en [Correrlo en local](#correrlo-en-local) (Node 22+, `pnpm install`, `.env.local` con las variables de [Variables de entorno](#variables-de-entorno), `pnpm db:migrar`, `pnpm dev`). El contrato: `cd contracts/ahorro && cargo test` (18 pruebas) y `stellar contract build`. Pruebas de la app: `pnpm test` (37).
+
+### Qué es y qué no es
+
+Qué hace, para quién y cómo funciona está en las secciones siguientes; los límites, en [Estado y limitaciones](#estado-y-limitaciones). Resumen: es un MVP de testnet, **no** para dinero real.
 
 ---
 
@@ -212,7 +262,7 @@ Se definen en `.env.local` (no se sube) y en Vercel.
 
 ## Cuenta demo
 
-Para probar sin passkey existe una cuenta **demo** (`demo@qolqe.com`) cuya llave custodia el servidor (`DEMO_STELLAR_SECRET`): solo firma para esa sesión, con una lista fija de operaciones y un tope de S/ 500 por operación. Es una cuenta de testnet aislada; **no** hay llaves de usuarios reales en el servidor. La contraseña se entrega aparte, en el envío del concurso.
+Para probar sin passkey existe una cuenta **demo** (`demo@qolqe.com`) cuya llave custodia el servidor (`DEMO_STELLAR_SECRET`): solo firma para esa sesión, con una lista fija de operaciones y un tope de S/ 500 por operación. Es una cuenta de testnet aislada; **no** hay llaves de usuarios reales en el servidor. Las credenciales para el jurado están en [Para el jurado](#para-el-jurado). Es una cuenta de pruebas sin valor real.
 
 ## Correrlo en local
 
@@ -269,7 +319,7 @@ La versión anterior del contrato, sin rendimiento (`CBH6VTNV…`), ya no se usa
 
 **Sin probar o pendiente**
 
-- Crear cuenta con passkey y firmar aportes/retiros con ella desde el navegador: **código compilado, no probado de extremo a extremo con usuarios reales**.
+- Crear cuenta con passkey y firmar un aporte: probado en `localhost`. Pendiente: repetirlo en producción y probar retiros, solicitud y cancelación con passkey.
 - Cancelar una solicitud y usar el comodín de 180 días desde la interfaz: solo con pruebas unitarias del contrato.
 - Consulta pública del saldo de cualquier cuenta, sin necesidad de tener passkey en el navegador.
 - Conectar una wallet existente (Stellar Wallets Kit).
