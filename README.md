@@ -57,7 +57,7 @@ Transacciones reales de la cuenta demo sobre este contrato (cada una se puede ve
 
 ### Correrlo tú mismo
 
-Pasos completos en [Correrlo en local](#correrlo-en-local) (Node 22+, `pnpm install`, `.env.local` con las variables de [Variables de entorno](#variables-de-entorno), `pnpm db:migrar`, `pnpm dev`). El contrato: `cd contracts/ahorro && cargo test` (18 pruebas) y `stellar contract build`. Pruebas de la app: `pnpm test` (37).
+Pasos completos en [Cómo ejecutar](#cómo-ejecutar). El contrato: `cd contracts/ahorro && cargo test` (18 pruebas) y `stellar contract build`. Pruebas de la app: `pnpm test` (37).
 
 ### Qué es y qué no es
 
@@ -246,43 +246,62 @@ pnpm db:estado
 
 El historial es un índice de lo que está en la cadena; un movimiento nace `PENDING` y solo pasa a `CONFIRMED` cuando la red lo confirma.
 
-## Variables de entorno
-
-Se definen en `.env.local` (no se sube) y en Vercel.
-
-| Variable | Uso |
-| --- | --- |
-| `DATABASE_URL` | Conexión de Neon (pooled) |
-| `DIRECT_URL` | Opcional: conexión directa para migraciones. Si falta, se deduce quitando `-pooler` |
-| `STELLAR_FEE_SECRET` | Llave de la cuenta de testnet que paga las comisiones |
-| `DEMO_STELLAR_SECRET` | Opcional: llave de la cuenta demo custodial (ver «Cuenta demo»). Sin ella la demo no firma |
-| `APP_ORIGIN` | Opcional: origen exacto (`https://tu-dominio`) para validar passkeys. Si falta se deduce de los encabezados |
-
-`ADMIN_CLAVE` ya no se usa y puede borrarse.
-
 ## Cuenta demo
 
 Para probar sin passkey existe una cuenta **demo** (`demo@qolqe.com`) cuya llave custodia el servidor (`DEMO_STELLAR_SECRET`): solo firma para esa sesión, con una lista fija de operaciones y un tope de S/ 500 por operación. Es una cuenta de testnet aislada; **no** hay llaves de usuarios reales en el servidor. Las credenciales para el jurado están en [Para el jurado](#para-el-jurado). Es una cuenta de pruebas sin valor real.
 
-## Correrlo en local
+## Cómo ejecutar
 
-Requisitos: Node 22+, y para el contrato Rust, el target `wasm32v1-none` y Stellar CLI.
+La forma más rápida de verlo funcionar es el enlace desplegado (https://ahorro-portatil.vercel.app) con la cuenta demo de [Para el jurado](#para-el-jurado). Para ejecutarlo tú:
+
+**Requisitos:** Node 22+, [pnpm](https://pnpm.io) 11 (`corepack enable`), una base Postgres (la más simple: un proyecto gratuito de [Neon](https://neon.tech)) y conexión a internet (testnet de Stellar). Para tocar el contrato Rust: el target `wasm32v1-none` y Stellar CLI.
 
 ```sh
+git clone https://github.com/Ariaserika/ahorro-portatil.git
+cd ahorro-portatil
 pnpm install
-# crea .env.local con las variables de arriba
-pnpm db:migrar                                    # migraciones en Neon
-node --env-file=.env.local scripts/cuenta-comisiones.mjs   # una sola vez: crea STELLAR_FEE_SECRET
+
+# 1. Variables de entorno: copia la plantilla y pon tu DATABASE_URL de Neon
+cp .env.example .env.local          # en Windows: copy .env.example .env.local
+
+# 2. Tablas en tu base
+pnpm db:migrar
+
+# 3. Cuenta de testnet que paga las comisiones (la fondea Friendbot y escribe STELLAR_FEE_SECRET en .env.local)
+node --env-file=.env.local scripts/cuenta-comisiones.mjs
+
+# 4. (Opcional) cuenta demo: crea demo@qolqe.com con una contraseña nueva y su llave en .env.local
+node --env-file=.env.local scripts/crear-demo.mjs --si
+
+# 5. Iniciar la demo
 pnpm dev
 ```
 
-Abre http://localhost:3000 (usa `localhost`, no una IP: las passkeys están atadas al dominio).
+Abre http://localhost:3000 (usa `localhost`, no una IP: las passkeys están atadas al dominio). Crea una cuenta en `/register` (pide dos confirmaciones con huella, Face ID o PIN) o entra con la demo del paso 4. Los XLM de prueba se reponen solos. La app usa el contrato ya desplegado en testnet (ver [Contratos y transacciones](#contratos-y-transacciones-en-testnet)); no hace falta desplegar nada.
+
+### Variables de entorno
+
+Plantilla sin valores secretos: [`.env.example`](./.env.example). Se definen en `.env.local` (no se sube) y en Vercel.
+
+| Variable | Obligatoria | Uso |
+| --- | --- | --- |
+| `DATABASE_URL` | Sí | Conexión Postgres (Neon, pooled) |
+| `STELLAR_FEE_SECRET` | Sí | Llave de la cuenta de testnet que paga las comisiones y repone XLM de prueba (la crea el paso 3) |
+| `DIRECT_URL` | No | Conexión directa para migraciones. Si falta, se deduce quitando `-pooler` |
+| `DEMO_STELLAR_SECRET` | No | Llave de la cuenta demo custodial (la crea el paso 4). Sin ella la demo no firma |
+| `GEMINI_API_KEY` | No | Asesor con IA (Gemini). Sin ella el chat dice «no disponible» y el resto funciona. Clave gratuita en https://aistudio.google.com/apikey |
+| `GEMINI_MODEL` | No | Modelo de Gemini (por defecto `gemini-3.5-flash`) |
+| `APP_ORIGIN` | No | Origen exacto (`https://tu-dominio`) para validar passkeys. Si falta se deduce de los encabezados |
+
+### Comandos
 
 | Comando | Qué hace |
 | --- | --- |
+| `pnpm dev` | Inicia la demo en http://localhost:3000 |
 | `pnpm test` | Reglas de dinero, racha, límite de intentos y verificación WebAuthn (37 pruebas) |
 | `pnpm lint` | ESLint |
 | `pnpm build` | Compilación de producción (si se queda sin memoria en Windows: `npx next build --webpack`) |
+| `cd contracts/ahorro && cargo test` | 18 pruebas del contrato |
 
 ## Despliegue en testnet
 
