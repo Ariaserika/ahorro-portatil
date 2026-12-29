@@ -17,6 +17,26 @@ const deB64u = (s: string) => {
   return Uint8Array.from(b, (c) => c.charCodeAt(0));
 };
 
+/**
+ * Traduce los errores de WebAuthn a algo que una persona pueda resolver. El navegador responde lo
+ * mismo (NotAllowedError) si cancelas, si se acaba el tiempo o si el equipo no tiene con qué
+ * verificarte; passkey-kit a veces lo envuelve en un Error común, por eso se mira también el texto.
+ */
+export function mensajeDePasskey(err: unknown): string {
+  const nombre = err instanceof Error ? err.name : "";
+  const texto = err instanceof Error ? err.message : "";
+  if (nombre === "NotAllowedError" || /timed out or was not allowed|NotAllowedError/i.test(texto)) {
+    return "No se completó la verificación. Al crear tu cuenta te pedimos dos confirmaciones seguidas con huella, Face ID o PIN: acepta las dos sin cancelar y sin dejar pasar mucho tiempo. En computadora, activa Windows Hello o un PIN del equipo (o usa tu celular) y vuelve a intentarlo.";
+  }
+  if (nombre === "InvalidStateError" || /already registered|InvalidStateError/i.test(texto)) {
+    return "Este dispositivo ya tiene una passkey de Qolqe. Inicia sesión, o borra la passkey anterior y crea la cuenta de nuevo.";
+  }
+  if (nombre === "NotSupportedError" || nombre === "SecurityError") {
+    return "Este navegador o dispositivo no permite crear passkeys aquí. Prueba con Chrome, Safari o Edge actualizados, o desde tu celular.";
+  }
+  return texto || "No se pudo crear la cuenta.";
+}
+
 export type AsercionNavegador = {
   credentialId: string;
   authenticatorData: string;

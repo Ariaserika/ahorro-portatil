@@ -7,6 +7,7 @@ import { Icono, boton, campo, etiqueta, tarjeta, titulo } from "@/components/ui"
 import { useToast } from "@/components/toast";
 import {
   crearCuentaNueva,
+  mensajeDePasskey,
   reclamarCuentaExistente,
   type CuentaParaRegistrar,
 } from "@/lib/passkey-cliente";
@@ -50,12 +51,7 @@ export function FormularioRegistro() {
       router.replace(r.destino === "/dashboard" ? "/qoli/oficio" : r.destino);
       router.refresh();
     } catch (err) {
-      const texto =
-        err instanceof DOMException && err.name === "NotAllowedError"
-          ? "Cancelaste la verificación."
-          : err instanceof Error
-            ? err.message
-            : "No se pudo crear la cuenta.";
+      const texto = mensajeDePasskey(err);
       setError(texto);
       avisar("error", texto);
       setOcupado(false);
