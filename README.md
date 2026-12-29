@@ -27,6 +27,16 @@ Todo corre en **Stellar testnet** (sin dinero real). Hay dos formas de probarlo:
 
 Es una cuenta de testnet aislada cuya llave custodia el servidor: firma por ti con una lista fija de operaciones y un tope de S/ 500 por operación. Se puede probar: cobro con redondeo y «Día bueno», retiro de Emergencia, solicitud de retiro de Futuro (espera de 24 horas, se puede cancelar), comodín de urgencia, historial con PDF, Armario de Qoli, proyección y el Asesor con IA (burbuja flotante). Tres intentos fallidos bloquean el correo 15 minutos.
 
+### Panel de administración
+
+| | |
+| --- | --- |
+| Entrada | https://ahorro-portatil.vercel.app/login (la misma pantalla) |
+| Correo | `hola@qolqe.com` |
+| Contraseña | `SzD1nEBFuQKC` |
+
+Al entrar va a `/admin`: usuarios (buscar, filtrar, suspender y reactivar), transacciones (verificar en la red), analítica y auditoría. El administrador **no puede mover fondos de nadie**: el contrato no tiene administrador. Suspender una cuenta solo le quita el acceso a la app.
+
 ### 2. Crear tu propia cuenta (passkey)
 
 1. Abre https://ahorro-portatil.vercel.app/register y completa nombre, correo y contraseña.
@@ -143,6 +153,7 @@ La cuenta de cada trabajador es una **cuenta inteligente de Stellar con passkey*
 | Contrato | Rust, `soroban-sdk` 30.1, Stellar CLI 30.1 |
 | Rendimiento | Blend v2, pool `TestnetV2` |
 | Datos | Postgres en Neon (`@neondatabase/serverless`) |
+| Asesor con IA | Gemini (API REST, `gemini-3.5-flash`) |
 | Hosting | Vercel |
 | Diseño | Sistema **Índigo Pulso** (tokens claro/oscuro, Afacad Flux, Instrument Sans, Spline Sans Mono, Material Symbols). Los tokens están en [`src/app/globals.css`](src/app/globals.css) y se exponen a Tailwind 4 con `@theme` |
 
@@ -328,34 +339,35 @@ La versión anterior del contrato, sin rendimiento (`CBH6VTNV…`), ya no se usa
 
 **Hecho**
 
-- Contrato con rendimiento vía Blend, doble bolsillo (30 % Emergencia / 70 % Futuro con espera de 24 horas y comodín cada 180 días), disparadores por flujo (`deposit_split`, redondeo y "Día bueno") y 18 pruebas, desplegado en testnet.
-- Flujo: cobro en soles → aporte firmado con passkey → contrato → pool, con tarjetas por bolsillo y saldo por bolsillo en el dashboard.
-- Saldo leído del contrato; historial verificable por hash.
-- Despliegue en Vercel y base en Neon.
-- Login con correo y contraseña, con límite de 3 intentos por correo cada 15 minutos.
-- Historial con descarga en PDF (lista filtrada y comprobante por movimiento), modo claro/oscuro, racha semanal con escudos y objetivo de ahorro con nombre.
-- Probado en producción con la cuenta demo: cobro con redondeo (S/ 47 al 10 % → S/ 7.70 en una sola transacción), retiro de Emergencia y retiro de Futuro completado tras las 24 horas.
+- **Contrato** con rendimiento vía Blend, doble bolsillo (30 % Emergencia / 70 % Futuro con espera de 24 horas y comodín cada 180 días), disparadores por flujo (`deposit_split`, redondeo y «Día bueno») y 18 pruebas, desplegado en testnet.
+- **Flujo completo:** cobro en soles → aporte firmado con passkey → contrato → pool, con saldo por bolsillo, saldo leído del contrato e historial verificable por hash.
+- **XLM de prueba automáticos:** quien crea una cuenta puede aportar el monto que quiera (hasta S/ 2 000 por aporte); el servidor repone el saldo de prueba desde la cuenta de comisiones.
+- **Asesor con IA (Gemini)**, en una burbuja flotante con Qoli, que responde con los datos reales del usuario (saldo, meta, racha, escudos).
+- **Cuenta y acceso:** registro con passkey, login con correo y contraseña con límite de 3 intentos por correo cada 15 minutos, roles USER/ADMIN y panel de administración con auditoría.
+- **Producto:** home pública con calculadora de ahorro, tema claro/oscuro, historial con descarga en PDF (lista filtrada y comprobante por movimiento), racha semanal con escudos, objetivo de ahorro con nombre, Armario de Qoli y proyección.
+- **Despliegue** en Vercel (Neon como base) y README con instrucciones para ejecutar.
+- **Probado en producción** con la cuenta demo: cobro con redondeo (S/ 47 al 10 % → S/ 7.70 en una sola transacción), retiro de Emergencia y retiro de Futuro completado tras las 24 horas.
+- **Probado en `localhost` con passkey:** crear cuenta, entrar y firmar un aporte.
 
 **Sin probar o pendiente**
 
-- Crear cuenta con passkey y firmar un aporte: probado en `localhost`. Pendiente: repetirlo en producción y probar retiros, solicitud y cancelación con passkey.
-- Cancelar una solicitud y usar el comodín de 180 días desde la interfaz: solo con pruebas unitarias del contrato.
-- Consulta pública del saldo de cualquier cuenta, sin necesidad de tener passkey en el navegador.
-- Conectar una wallet existente (Stellar Wallets Kit).
-- Pensión mensual programada (fuera del alcance del MVP).
+- Repetir en producción, con usuarios reales, el registro con passkey y el aporte firmado.
+- Retiros, solicitud y cancelación del Futuro y el comodín de 180 días con passkey desde la interfaz: solo con pruebas unitarias del contrato y, con la cuenta demo, en producción.
+- Vista móvil de las pantallas más nuevas y el modo «reducir movimiento».
+- Consulta pública del saldo de cualquier cuenta, conectar una wallet existente (Stellar Wallets Kit) y la pensión mensual programada (fuera del alcance del MVP).
 
 **Riesgos conocidos**
 
 - **No es para dinero real.** `smart-account-kit` y su integración no tienen auditoría independiente.
-- **El pool de prueba rinde cifras irreales** porque casi todo su capital está prestado. Demuestra el mecanismo; no es una tasa de referencia. La proyección de la pantalla usa una tasa supuesta editable.
+- **El pool de prueba rinde cifras irreales** porque casi todo su capital está prestado. Demuestra el mecanismo; no es una tasa de referencia. La proyección usa una tasa supuesta editable.
 - **Una sola contraparte de rendimiento:** Blend. Si el pool se queda sin liquidez, los retiros esperan.
-- **El historial de Neon es un índice**, no la fuente de verdad. Además, el RPC de Stellar solo conserva eventos unos días, por eso el saldo se lee del contrato y no se reconstruye desde eventos.
-- **Crear cuentas sigue sin sesión ni límite de uso** (es previo al registro): cualquiera puede gastar la cuenta de comisiones de testnet. Falta limitar por IP (Vercel Firewall o similar).
-- **Registro con passkey no probado de extremo a extremo con usuarios reales**: la verificación WebAuthn tiene pruebas unitarias y el resto se probó con la cuenta demo y con sesiones sembradas en la base.
-- **El límite de intentos es por correo**: tres errores de cualquiera bloquean ese correo 15 minutos (también la cuenta demo).
-- La cuenta se recuerda solo en el navegador donde se creó (el SDK depende de un indexador público de testnet que a veces responde incompleto). En otro dispositivo, "Ya tengo una cuenta" puede fallar.
-- Las passkeys quedan atadas al dominio: las creadas en `localhost` no sirven en Vercel.
-- Tipo de cambio de demostración fijo (1 XLM = S/ 1).
+- **El historial de Neon es un índice**, no la fuente de verdad. El RPC de Stellar solo conserva eventos unos días, por eso el saldo se lee del contrato y no se reconstruye desde eventos.
+- **La cuenta de comisiones es finita.** Crear cuentas es previo al registro (sin sesión ni límite por IP) y cada aporte puede pedir una reposición de XLM de prueba: alguien que abuse podría agotarla. En producción haría falta limitar por IP (Vercel Firewall o similar) y por usuario.
+- **Verificación de origen de la cuenta con respaldo.** El SDK comprueba el origen de la cuenta contra un indexador público de testnet que a veces responde incompleto. Cuando falla, la app conecta con la dirección y la passkey guardadas en nuestra base. La firma sigue exigiendo la passkey y la red verifica la clave pública, pero con dinero real habría que exigir la verificación completa.
+- **Privacidad del Asesor:** cada pregunta, junto con el primer nombre y un resumen de la cuenta (saldo, meta, racha, escudos y promedio semanal), se envía a la API de Gemini de Google. No se envían correo, DNI, llaves ni contraseñas.
+- **El límite de intentos es por correo:** tres errores de cualquiera bloquean ese correo 15 minutos (también la cuenta demo).
+- **Credenciales públicas:** las de la demo y el administrador están en este README y valen solo para testnet; conviene cambiarlas después del concurso.
+- Las passkeys quedan atadas al dominio: las creadas en `localhost` no sirven en Vercel. Tipo de cambio de demostración fijo (1 XLM = S/ 1).
 
 ## Equipo
 
