@@ -7,17 +7,21 @@ Proyecto para **Stellar Hacks: Full Orbit** (DoraHacks). El detalle del producto
 - App: https://ahorro-portatil.vercel.app
 - Red: **Stellar testnet**. No hay dinero real.
 
-> **Estado honesto.** El contrato con doble bolsillo está desplegado en testnet y probado con pruebas unitarias; el contrato anterior sí se probó en vivo con Blend. La app web compila y está desplegada, pero el flujo completo con passkey (crear cuenta, aportar y retirar desde el navegador) **todavía no se ha probado de extremo a extremo**. Ver [Estado y limitaciones](#estado-y-limitaciones).
+> **Para quién y qué resuelve.** Para trabajadores informales peruanos (conductores, repartidores, comerciantes, vendedores ambulantes, oficios, trabajo del hogar): sin sueldo fijo, sin planilla, sin cuenta bancaria ni historial crediticio. Pueden ahorrar un porcentaje de cada cobro, desde S/ 1, sin exigir un ingreso mínimo ni demostrar ingresos.
+
+**Asesor con IA.** Un asistente conversacional (burbuja flotante con Qoli, [`/api/asesor`](src/app/api/asesor/route.ts) y [`src/lib/asesor.ts`](src/lib/asesor.ts)) que responde con los **datos reales de cada usuario**: saldo, meta, racha semanal, escudos y promedio de ahorro por semana. No es un chatbot genérico: sus ejemplos usan la situación de quien pregunta.
+
+> **Estado honesto.** El contrato con doble bolsillo está desplegado en testnet, con 18 pruebas unitarias. La app web está desplegada y se probó en producción, de principio a fin, con la **cuenta demo** (login, cobro con redondeo, retiro de Emergencia, solicitud y cierre del retiro de Futuro tras las 24 horas). Lo que **no** se ha probado de extremo a extremo es el flujo con **passkey de usuarios reales** (crear cuenta y firmar desde el navegador). Ver [Estado y limitaciones](#estado-y-limitaciones).
 
 ---
 
 ## Cómo funciona
 
-1. **Alta.** El trabajador crea su cuenta Stellar con **huella o Face ID** (passkey / WebAuthn). No hay frase semilla, ni correo, ni contraseña: **la cuenta con passkey es la identidad**.
-2. **Aporte.** Registra un cobro en soles y elige qué porcentaje separar. Firma con la passkey y el aporte entra al contrato.
+1. **Alta.** El trabajador se registra con nombre, correo y contraseña, y crea su cuenta Stellar con **huella o Face ID** (passkey / WebAuthn). No hay frase semilla, no hace falta cuenta bancaria ni DNI (es opcional).
+2. **Aporte.** Registra un cobro en soles y elige qué porcentaje separar (con redondeo o «Día bueno»). Firma con la passkey y el aporte entra al contrato, repartido 30 % Emergencia / 70 % Futuro.
 3. **Rendimiento.** El contrato presta lo depositado en un pool de **Blend**. El saldo crece solo.
 4. **Consulta.** El saldo se lee directamente del contrato (no de una base de datos) y se refresca cada 15 s. El historial enlaza cada movimiento con su transacción.
-5. **Retiro.** Libre, sin penalidad.
+5. **Retiro.** Emergencia es inmediato; Futuro se solicita y se completa pasadas 24 horas (con un comodín de urgencia cada 180 días). Sin penalidad.
 
 > Para la demostración, **1 XLM de prueba equivale a S/ 1** (`STROOPS_POR_CENTIMO` en [`src/lib/stellar.ts`](src/lib/stellar.ts)). No existe un token en soles en testnet.
 
@@ -30,9 +34,9 @@ Proyecto para **Stellar Hacks: Full Orbit** (DoraHacks). El detalle del producto
 
 Cada rol ve solo lo suyo: un ADMIN que abre `/dashboard` va a `/admin`, y un USER que abre `/admin` va a `/dashboard` (y queda en la auditoría). `/login` y `/register` son públicas.
 
-**Autenticación = la passkey.** No hay contraseñas.
-1. *Registro* (`/register`): se crea la passkey y la cuenta inteligente (como antes); luego el navegador firma un reto del servidor. El servidor acepta la dirección Stellar solo si la transacción de creación existe en la red, la envió nuestra cuenta de comisiones, contiene esa clave pública y devuelve esa dirección. Todo registro público es `USER`.
-2. *Login* (`/login`): el servidor emite un reto de un solo uso (5 min), la passkey lo firma y el servidor verifica la firma P-256 (origen, dominio, presencia y verificación del usuario) con la clave pública guardada.
+**Autenticación = correo y contraseña; la passkey firma el dinero.**
+1. *Registro* (`/register`): nombre, correo y contraseña; se crea la passkey y la cuenta inteligente en Stellar; luego el navegador firma un reto del servidor. El servidor acepta la dirección Stellar solo si la transacción de creación existe en la red, la envió nuestra cuenta de comisiones, contiene esa clave pública y devuelve esa dirección. Todo registro público es `USER`.
+2. *Login* (`/login`): correo y contraseña (scrypt con sal; el servidor compara siempre, exista o no el correo). **Máximo 3 intentos fallidos por correo en 15 minutos**; pasado el límite no entra ni la clave correcta hasta que termine la espera.
 3. *Sesión*: token aleatorio en cookie `httpOnly`, `SameSite=Lax`, `Secure` en producción, 7 días. En la base solo está su hash. Se revalida en cada solicitud: suspender una cuenta borra sus sesiones y pierde el acceso en el acto.
 
 **Autorización en tres capas**: `proxy.ts` (solo redirige a quien no trae cookie), layouts, y —lo que de verdad protege— cada consulta (`src/lib/datos/*`) y cada Server Action vuelven a exigir sesión y rol en el servidor. Ninguna función recibe del navegador un id de usuario para datos propios: todo se acota por la sesión (sin IDOR). El rol nunca viene del cliente ni se edita desde la web.
@@ -78,6 +82,8 @@ Ideas clave:
 - **No hay administrador** en el contrato: nadie puede mover el saldo de otro.
 
 ## Stack
+
+La cuenta de cada trabajador es una **cuenta inteligente de Stellar con passkey**: usamos `smart-account-kit` sobre las cuentas de OpenZeppelin `stellar-accounts` v0.8.0 con verificador WebAuthn, una de las piezas más nuevas del ecosistema Soroban en 2026.
 
 | Capa | Tecnología |
 | --- | --- |
@@ -133,6 +139,8 @@ Código: [`contracts/ahorro/src/lib.rs`](contracts/ahorro/src/lib.rs). Se inicia
 | `retiro_urgente(trabajador, monto) → saldo` | Comodín: paga desde Futuro sin espera, una vez cada 180 días |
 | `saldos(trabajador)` | Lectura pública: ambos bolsillos, la solicitud y la próxima fecha del comodín, **con rendimiento** |
 | `saldo(trabajador)` | Lectura pública: total de ambos bolsillos |
+
+**Base para lo que viene.** `deposit_split` ya deposita «un porcentaje de cada flujo» con una sola firma y `saldos` expone una lectura pública por bolsillo. Eso deja listo el camino para que otro equipo construya encima una **pensión mensual programada** (un disparador que llame a `deposit_split` cada mes) o una **consulta de constancia** para créditos y seguros, sin tocar la contabilidad del contrato.
 
 **Contabilidad.** El contrato tiene una sola posición en el pool. Cada trabajador es dueño de *participaciones* (b-tokens de Blend). Su saldo es `participaciones × b_rate / 10¹²`, y `b_rate` solo sube con el interés, así que el rendimiento se reparte sin recorrer cuentas.
 
@@ -197,9 +205,14 @@ Se definen en `.env.local` (no se sube) y en Vercel.
 | `DATABASE_URL` | Conexión de Neon (pooled) |
 | `DIRECT_URL` | Opcional: conexión directa para migraciones. Si falta, se deduce quitando `-pooler` |
 | `STELLAR_FEE_SECRET` | Llave de la cuenta de testnet que paga las comisiones |
+| `DEMO_STELLAR_SECRET` | Opcional: llave de la cuenta demo custodial (ver «Cuenta demo»). Sin ella la demo no firma |
 | `APP_ORIGIN` | Opcional: origen exacto (`https://tu-dominio`) para validar passkeys. Si falta se deduce de los encabezados |
 
 `ADMIN_CLAVE` ya no se usa y puede borrarse.
+
+## Cuenta demo
+
+Para probar sin passkey existe una cuenta **demo** (`demo@qolqe.com`) cuya llave custodia el servidor (`DEMO_STELLAR_SECRET`): solo firma para esa sesión, con una lista fija de operaciones y un tope de S/ 500 por operación. Es una cuenta de testnet aislada; **no** hay llaves de usuarios reales en el servidor. La contraseña se entrega aparte, en el envío del concurso.
 
 ## Correrlo en local
 
@@ -217,9 +230,9 @@ Abre http://localhost:3000 (usa `localhost`, no una IP: las passkeys están atad
 
 | Comando | Qué hace |
 | --- | --- |
-| `pnpm test` | Reglas de dinero, proyección y verificación WebAuthn (11 pruebas) |
+| `pnpm test` | Reglas de dinero, racha, límite de intentos y verificación WebAuthn (37 pruebas) |
 | `pnpm lint` | ESLint |
-| `pnpm build` | Compilación de producción |
+| `pnpm build` | Compilación de producción (si se queda sin memoria en Windows: `npx next build --webpack`) |
 
 ## Despliegue en testnet
 
@@ -250,10 +263,14 @@ La versión anterior del contrato, sin rendimiento (`CBH6VTNV…`), ya no se usa
 - Flujo: cobro en soles → aporte firmado con passkey → contrato → pool, con tarjetas por bolsillo y saldo por bolsillo en el dashboard.
 - Saldo leído del contrato; historial verificable por hash.
 - Despliegue en Vercel y base en Neon.
+- Login con correo y contraseña, con límite de 3 intentos por correo cada 15 minutos.
+- Historial con descarga en PDF (lista filtrada y comprobante por movimiento), modo claro/oscuro, racha semanal con escudos y objetivo de ahorro con nombre.
+- Probado en producción con la cuenta demo: cobro con redondeo (S/ 47 al 10 % → S/ 7.70 en una sola transacción), retiro de Emergencia y retiro de Futuro completado tras las 24 horas.
 
 **Sin probar o pendiente**
 
-- Crear cuenta con passkey y aportar/retirar desde el navegador: **código compilado, no probado de extremo a extremo**.
+- Crear cuenta con passkey y firmar aportes/retiros con ella desde el navegador: **código compilado, no probado de extremo a extremo con usuarios reales**.
+- Cancelar una solicitud y usar el comodín de 180 días desde la interfaz: solo con pruebas unitarias del contrato.
 - Consulta pública del saldo de cualquier cuenta, sin necesidad de tener passkey en el navegador.
 - Conectar una wallet existente (Stellar Wallets Kit).
 - Pensión mensual programada (fuera del alcance del MVP).
@@ -264,9 +281,9 @@ La versión anterior del contrato, sin rendimiento (`CBH6VTNV…`), ya no se usa
 - **El pool de prueba rinde cifras irreales** porque casi todo su capital está prestado. Demuestra el mecanismo; no es una tasa de referencia. La proyección de la pantalla usa una tasa supuesta editable.
 - **Una sola contraparte de rendimiento:** Blend. Si el pool se queda sin liquidez, los retiros esperan.
 - **El historial de Neon es un índice**, no la fuente de verdad. Además, el RPC de Stellar solo conserva eventos unos días, por eso el saldo se lee del contrato y no se reconstruye desde eventos.
-- **La clave del panel de administración es compartida**, sin límite de intentos más allá de una pausa de 0,8 s por intento.
 - **Crear cuentas sigue sin sesión ni límite de uso** (es previo al registro): cualquiera puede gastar la cuenta de comisiones de testnet. Falta limitar por IP (Vercel Firewall o similar).
-- **Registro y login con passkey no probados de extremo a extremo en navegador**: la verificación WebAuthn tiene pruebas unitarias y el resto se probó con sesiones sembradas en la base.
+- **Registro con passkey no probado de extremo a extremo con usuarios reales**: la verificación WebAuthn tiene pruebas unitarias y el resto se probó con la cuenta demo y con sesiones sembradas en la base.
+- **El límite de intentos es por correo**: tres errores de cualquiera bloquean ese correo 15 minutos (también la cuenta demo).
 - La cuenta se recuerda solo en el navegador donde se creó (el SDK depende de un indexador público de testnet que a veces responde incompleto). En otro dispositivo, "Ya tengo una cuenta" puede fallar.
 - Las passkeys quedan atadas al dominio: las creadas en `localhost` no sirven en Vercel.
 - Tipo de cambio de demostración fijo (1 XLM = S/ 1).
