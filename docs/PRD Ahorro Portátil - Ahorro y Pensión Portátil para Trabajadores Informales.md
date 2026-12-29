@@ -1,6 +1,6 @@
 # PRD: Ahorro Portátil - Ahorro y Pensión Portátil para Trabajadores Informales
 
-16 dic 2026 · @Copyter
+16 dic 2026 ·
 
 ## Resumen ejecutivo
 
