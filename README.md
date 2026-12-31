@@ -96,7 +96,7 @@ La cuenta de cada persona es una **cuenta inteligente con passkey** (`smart-acco
 - **El límite de intentos es por correo:** tres errores de cualquiera bloquean ese correo 15 minutos (también la cuenta demo).
 - **Las passkeys quedan atadas al dominio:** las creadas en `localhost` no sirven en Vercel. La cuenta se recuerda en el navegador donde se creó.
 - **Credenciales públicas.** Las de la demo y el administrador están en este README y valen solo para testnet; conviene cambiarlas después del concurso.
-- **Sin probar de extremo a extremo:** el registro con passkey y el aporte firmado se probaron en `localhost`; falta repetirlos en producción con usuarios reales. Retiros, solicitud y cancelación del Futuro y el comodín con passkey, solo con pruebas unitarias del contrato (y, con la cuenta demo, en producción). Vista móvil de las pantallas más nuevas y modo «reducir movimiento», pendientes.
+- **Probado en producción con passkey:** registro, aporte firmado, retiro de Emergencia, solicitud y cancelación del retiro de Futuro, además de lo probado con la cuenta demo. **Pendiente:** el comodín de urgencia con passkey (solo con pruebas unitarias del contrato y, con la cuenta demo, en producción), la vista móvil de las pantallas más nuevas y el modo «reducir movimiento».
 
 ## Seguridad: quién controla cada llave
 
@@ -115,7 +115,7 @@ La cuenta de cada persona es una **cuenta inteligente con passkey** (`smart-acco
 
 **Siguiente etapa (testnet).**
 
-1. **Probar con usuarios reales.** Repetir en producción el registro con passkey y los retiros, y sesiones con trabajadores informales (conductores, repartidores, comerciantes) con tokens de prueba, publicando los hallazgos.
+1. **Probar con usuarios reales.** Sesiones con trabajadores informales (conductores, repartidores, comerciantes) con tokens de prueba, y publicar los hallazgos. El flujo con passkey ya se probó en producción.
 2. **Cerrar los límites de seguridad.** Límite de creación de cuentas por IP, tope de reposición de XLM por usuario y verificación completa del origen de la cuenta cuando el indexador responda.
 3. **Pensión mensual programada y constancia de ahorro.** Un disparador que llame a `deposit_split` cada mes y una consulta pública de constancia para créditos y seguros, sin tocar la contabilidad del contrato. Conexión de una wallet existente (Stellar Wallets Kit).
 
