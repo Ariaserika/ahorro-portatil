@@ -96,7 +96,7 @@ La cuenta de cada persona es una **cuenta inteligente con passkey** (`smart-acco
 - **El límite de intentos es por correo:** tres errores de cualquiera bloquean ese correo 15 minutos (también la cuenta demo).
 - **Las passkeys quedan atadas al dominio:** las creadas en `localhost` no sirven en Vercel. La cuenta se recuerda en el navegador donde se creó.
 - **Credenciales públicas.** Las de la demo y el administrador están en este README y valen solo para testnet; conviene cambiarlas después del concurso.
-- **Probado en producción con passkey:** registro, aporte firmado, retiro de Emergencia, solicitud y cancelación del retiro de Futuro, además de lo probado con la cuenta demo. **Pendiente:** el comodín de urgencia con passkey (solo con pruebas unitarias del contrato y, con la cuenta demo, en producción), la vista móvil de las pantallas más nuevas y el modo «reducir movimiento».
+- **Probado en producción con passkey:** registro, aporte firmado, retiro de Emergencia, solicitud y cancelación del retiro de Futuro y comodín de urgencia, además de lo probado con la cuenta demo. También se revisaron la vista móvil de las pantallas nuevas y el modo «reducir movimiento».
 
 ## Seguridad: quién controla cada llave
 
