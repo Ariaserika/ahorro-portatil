@@ -7,6 +7,7 @@ Ahorro y pensión portátil para trabajadores informales de Perú: **un porcenta
 | | |
 |---|---|
 | App en vivo | [ahorro-portatil.vercel.app](https://ahorro-portatil.vercel.app) |
+| Video | [youtu.be/BX9Z2yRUyRs](https://youtu.be/BX9Z2yRUyRs) |
 | Repositorio | [github.com/Ariaserika/ahorro-portatil](https://github.com/Ariaserika/ahorro-portatil) |
 | Red | **Stellar testnet** (no hay dinero real) |
 | Producto | [PRD](./docs/PRD%20Ahorro%20Portátil%20-%20Ahorro%20y%20Pensión%20Portátil%20para%20Trabajadores%20Informales.md) |
