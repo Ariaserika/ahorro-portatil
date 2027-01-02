@@ -6,7 +6,7 @@ import { boton, campo, Icono, tarjeta } from "@/components/ui";
 type Mensaje = { rol: "usuario" | "asesor"; texto: string };
 
 const SALUDO =
-  "¡Hola! Soy tu Asesor de Ahorro Portátil. Puedes preguntarme sobre tu ahorro, tus deudas o cómo sacarle más provecho a la app. ¿En qué te ayudo hoy?";
+  "¡Hola! Soy Qoli, tu asesor de ahorro. Puedes preguntarme sobre tu ahorro, tus deudas o cómo sacarle más provecho a la app. ¿En qué te ayudo hoy?";
 
 export function ChatAsesor({ className = "h-[70vh]" }: { className?: string } = {}) {
   const [mensajes, setMensajes] = useState<Mensaje[]>([{ rol: "asesor", texto: SALUDO }]);
