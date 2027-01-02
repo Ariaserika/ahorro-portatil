@@ -132,7 +132,7 @@ La cuenta de cada persona es una **cuenta inteligente con passkey** (`smart-acco
 | Contrato | Rust, `soroban-sdk` 30.1, Stellar CLI 30.1 |
 | Rendimiento | Blend v2, pool `TestnetV2` |
 | Datos | Postgres en Neon, Prisma |
-| Asesor con IA | Gemini (API REST, `gemini-3.5-flash`) |
+| Asesor con IA | Gemini (API REST, `gemini-3.5-flash-lite`) |
 | Hosting | Vercel |
 | Diseño | Sistema **Índigo Pulso** (tokens claro/oscuro; tokens en [`src/app/globals.css`](src/app/globals.css)) |
 
@@ -218,7 +218,7 @@ Plantilla sin valores secretos: [`.env.example`](./.env.example). Se definen en 
 | `DIRECT_URL` | No | Conexión directa para migraciones. Si falta, se deduce quitando `-pooler` |
 | `DEMO_STELLAR_SECRET` | No | Llave de la cuenta demo custodial (la crea el paso 4). Sin ella la demo no firma |
 | `GEMINI_API_KEY` | No | Asesor con IA (Gemini). Sin ella el chat dice «no disponible» y el resto funciona. Clave gratuita en https://aistudio.google.com/apikey |
-| `GEMINI_MODEL` | No | Modelo de Gemini (por defecto `gemini-3.5-flash`) |
+| `GEMINI_MODEL` | No | Modelo de Gemini (por defecto `gemini-3.5-flash-lite`) |
 | `APP_ORIGIN` | No | Origen exacto (`https://tu-dominio`) para validar passkeys. Si falta se deduce de los encabezados |
 
 #### Comandos
